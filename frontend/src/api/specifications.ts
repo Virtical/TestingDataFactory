@@ -168,8 +168,8 @@ export function validateDatasetSpecification(specification: string, signal: Abor
     });
 }
 
-export function validateSpecification(specification: string): Promise<SpecificationValidation> {
-    return request('/api/specifications/validate', { method: 'POST', body: { specification } });
+export function validateSpecification(specification: string, signal?: AbortSignal): Promise<SpecificationValidation> {
+    return request('/api/specifications/validate', { method: 'POST', body: { specification }, signal });
 }
 
 export type SpecificationJob = {

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type SubmitEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Sidebar } from '../components/Sidebar';
 import { Table, FileEarmarkCode, Server } from 'react-bootstrap-icons';
 import { useAuth } from '../context/AuthContext';
 import { getSpecificationJob, startSpecificationJob, type SpecificationJob } from '../api/specifications';
@@ -152,122 +151,119 @@ export function HomePage() {
     };
 
     return (
-        <div className="layout layout--draft">
-            <Sidebar />
-            <div className="layout__main">
-                <header className="topbar">
-                    <span className="topbar__title">Новый проект</span>
-                    <div className="topbar__right">
-                        <div className="topbar__avatar">{initial}</div>
-                    </div>
-                </header>
+        <div className="layout__main">
+            <header className="topbar">
+                <span className="topbar__title">Новый проект</span>
+                <div className="topbar__right">
+                    <div className="topbar__avatar">{initial}</div>
+                </div>
+            </header>
 
-                <main className="layout__content layout__content--center">
-                    <div className="create-spec">
-                        <h1 className="create-spec__title">Какие данные нужны?</h1>
-                        <p className="create-spec__subtitle">
-                            Начните со спецификации — по ней генерируются данные и SQL-скрипты и проверяются готовые данные
-                        </p>
+            <main className="layout__content layout__content--center">
+                <div className="create-spec">
+                    <h1 className="create-spec__title">Какие данные нужны?</h1>
+                    <p className="create-spec__subtitle">
+                        Начните со спецификации — по ней генерируются данные и SQL-скрипты и проверяются готовые данные
+                    </p>
 
-                        <form onSubmit={handleCreateDraft} className="create-spec__input-block">
-                            <label htmlFor="specification-prompt">Опишите данные словами</label>
-                            <textarea
-                                id="specification-prompt"
-                                placeholder="Например: интернет-магазин — клиенты, товары и заказы; у каждого клиента от 0 до 5 заказов, в заказе 1–4 позиции"
-                                value={description}
-                                onChange={(e) => setDescription(e.target.value)}
-                                rows={4}
-                                disabled={isBusy}
-                            />
+                    <form onSubmit={handleCreateDraft} className="create-spec__input-block">
+                        <label htmlFor="specification-prompt">Опишите данные словами</label>
+                        <textarea
+                            id="specification-prompt"
+                            placeholder="Например: интернет-магазин — клиенты, товары и заказы; у каждого клиента от 0 до 5 заказов, в заказе 1–4 позиции"
+                            value={description}
+                            onChange={(e) => setDescription(e.target.value)}
+                            rows={4}
+                            disabled={isBusy}
+                        />
 
-                            {error && (
-                                <p className="create-spec__error" role="alert">
-                                    {error}
-                                </p>
-                            )}
-                            
-                            <div className="create-spec__input-actions">
-                                <button type="submit" className="btn btn--primary" disabled={isBusy || !description.trim()}>
-                                    {isSubmitting ? 'Запускаем…' : 'Создать черновик'}
-                                </button>
-                            </div>
-                        </form>
-
-                        <div role="status">
-                            {isGenerating && (
-                                <p className="create-spec__status">
-                                    <span className="create-spec__spinner" aria-hidden="true" />
-                                    {status === 'Queued' || status === 'Running' ? pendingLabels[status] : 'Проверяем статус…'}
-                                </p>
-                            )}
-                            {status === 'Succeeded' && (
-                                <span className="create-spec__announcement">Черновик спецификации готов</span>
-                            )}
-                        </div>
-                        {jobError && <p className="create-spec__error" role="alert">{jobError}</p>}
-                        {job?.status === 'Succeeded' && job.specificationYaml && (
-                            <SpecificationDraft key={job.jobId} yaml={job.specificationYaml} />
+                        {error && (
+                            <p className="create-spec__error" role="alert">
+                                {error}
+                            </p>
                         )}
 
-                        <div className="create-spec__divider">
-                            <span>или</span>
+                        <div className="create-spec__input-actions">
+                            <button type="submit" className="btn btn--primary" disabled={isBusy || !description.trim()}>
+                                {isSubmitting ? 'Запускаем…' : 'Создать черновик'}
+                            </button>
                         </div>
+                    </form>
 
-                        <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept=".yaml,.yml,.json"
-                            aria-label="Файл спецификации"
-                            hidden
-                            onChange={handleFileChange}
-                        />
-                        {uploadError && <p className="create-spec__error" role="alert">{uploadError}</p>}
+                    <div role="status">
+                        {isGenerating && (
+                            <p className="create-spec__status">
+                                <span className="create-spec__spinner" aria-hidden="true" />
+                                {status === 'Queued' || status === 'Running' ? pendingLabels[status] : 'Проверяем статус…'}
+                            </p>
+                        )}
+                        {status === 'Succeeded' && (
+                            <span className="create-spec__announcement">Черновик спецификации готов</span>
+                        )}
+                    </div>
+                    {jobError && <p className="create-spec__error" role="alert">{jobError}</p>}
+                    {job?.status === 'Succeeded' && job.specificationYaml && (
+                        <SpecificationDraft key={job.jobId} yaml={job.specificationYaml} />
+                    )}
 
-                        <div className="create-spec__cards">
-                            <button
-                                type="button"
-                                className="spec-card spec-card--action"
-                                onClick={() => navigate('/builder')}
-                                aria-label="Собрать в конструкторе"
-                            >
-                                <span className="spec-card__icon">
-                                    <Table size={24} />
-                                </span>
-                                <span className="spec-card__title">Собрать в конструкторе</span>
-                                <span className="spec-card__desc">
-                                    Добавьте таблицы и поля, задайте типы, связи и ограничения.
-                                </span>
-                                <span className="spec-card__btn">Начать с пустой схемы</span>
-                            </button>
+                    <div className="create-spec__divider">
+                        <span>или</span>
+                    </div>
 
-                            <button
-                                type="button"
-                                className="spec-card spec-card--action"
-                                onClick={() => fileInputRef.current?.click()}
-                                disabled={isBusy}
-                                aria-label="Загрузить спецификацию"
-                                aria-busy={isReadingFile}
-                            >
-                                <span className="spec-card__icon">
-                                    <FileEarmarkCode size={24} />
-                                </span>
-                                <span className="spec-card__title">{isReadingFile ? 'Открываем файл…' : 'Загрузить спецификацию'}</span>
-                                <span className="spec-card__desc">Готовый файл спецификации - откроется в конструкторе для правки.</span>
-                                <span className="spec-card__formats">.yaml, .json</span>
-                            </button>
+                    <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".yaml,.yml,.json"
+                        aria-label="Файл спецификации"
+                        hidden
+                        onChange={handleFileChange}
+                    />
+                    {uploadError && <p className="create-spec__error" role="alert">{uploadError}</p>}
 
-                            <div className="spec-card">
-                                <div className="spec-card__icon">
-                                    <Server size={24} />
-                                </div>
-                                <h3 className="spec-card__title">Загрузить пример данных</h3>
-                                <p className="spec-card__desc">Определим таблицы, типы и связи по данным. Подойдет и для валидации.</p>
-                                <div className="spec-card__formats">.csv, .json, .db, .sql</div>
+                    <div className="create-spec__cards">
+                        <button
+                            type="button"
+                            className="spec-card spec-card--action"
+                            onClick={() => navigate('/builder')}
+                            aria-label="Собрать в конструкторе"
+                        >
+                            <span className="spec-card__icon">
+                                <Table size={24} />
+                            </span>
+                            <span className="spec-card__title">Собрать в конструкторе</span>
+                            <span className="spec-card__desc">
+                                Добавьте таблицы и поля, задайте типы, связи и ограничения.
+                            </span>
+                            <span className="spec-card__btn">Начать с пустой схемы</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            className="spec-card spec-card--action"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={isBusy}
+                            aria-label="Загрузить спецификацию"
+                            aria-busy={isReadingFile}
+                        >
+                            <span className="spec-card__icon">
+                                <FileEarmarkCode size={24} />
+                            </span>
+                            <span className="spec-card__title">{isReadingFile ? 'Открываем файл…' : 'Загрузить спецификацию'}</span>
+                            <span className="spec-card__desc">Готовый файл спецификации - откроется в конструкторе для правки.</span>
+                            <span className="spec-card__formats">.yaml, .json</span>
+                        </button>
+
+                        <div className="spec-card">
+                            <div className="spec-card__icon">
+                                <Server size={24} />
                             </div>
+                            <h3 className="spec-card__title">Загрузить пример данных</h3>
+                            <p className="spec-card__desc">Определим таблицы, типы и связи по данным. Подойдет и для валидации.</p>
+                            <div className="spec-card__formats">.csv, .json, .db, .sql</div>
                         </div>
                     </div>
-                </main>
-            </div>
+                </div>
+            </main>
         </div>
     );
 }

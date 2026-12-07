@@ -8,23 +8,32 @@ export type ProjectSnapshot = {
     editorView: 'builder' | 'yaml';
 };
 
-export type SavedProject = ProjectSnapshot & {
-    id: string;
-    revision: number;
-};
+export type ProjectSummary = { id: string; name: string; updatedAt: string };
+export type SavedProject = ProjectSnapshot & ProjectSummary & { createdAt: string; revision: number };
+
+const projectUrl = (id: string) => `/api/projects/${encodeURIComponent(id)}`;
+
+export function listProjects(signal: AbortSignal): Promise<ProjectSummary[]> {
+    return request('/api/projects', { signal });
+}
 
 export function getProject(id: string, signal: AbortSignal): Promise<SavedProject> {
-    return request(`/api/projects/${encodeURIComponent(id)}`, { signal });
+    return request(projectUrl(id), { signal });
 }
 
 export function createProject(snapshot: ProjectSnapshot, signal: AbortSignal): Promise<SavedProject> {
     return request('/api/projects', { method: 'POST', body: snapshot, signal });
 }
 
-export function updateProject(project: SavedProject, snapshot: ProjectSnapshot, signal: AbortSignal): Promise<SavedProject> {
-    return request(`/api/projects/${encodeURIComponent(project.id)}`, {
+export function updateProject(
+    id: string,
+    snapshot: ProjectSnapshot,
+    expectedRevision: number,
+    signal: AbortSignal,
+): Promise<SavedProject> {
+    return request(projectUrl(id), {
         method: 'PUT',
-        body: { ...snapshot, expectedRevision: project.revision },
+        body: { ...snapshot, expectedRevision },
         signal,
     });
 }

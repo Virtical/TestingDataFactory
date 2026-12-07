@@ -5,7 +5,7 @@
     border-right: 2px solid var(--color-border);
     display: flex;
     flex-direction: column;
-    padding: 24px 16px 16px;
+    padding: 16px 20px;
     height: 100vh;
     justify-content: space-between;
 }
@@ -16,7 +16,7 @@
     gap: 8px;
     font-weight: 700;
     font-size: 20px;
-    padding: 0 8px 30px;
+    padding-bottom: 26px;
 }
 
 .sidebar__nav {
@@ -35,24 +35,21 @@
 }
 
 .sidebar__search {
-    position: relative;
     display: flex;
     align-items: center;
 }
 
-.sidebar__search-icon {
-    position: absolute;
-    left: 12px;
-    color: var(--color-text-muted);
-}
-
 .sidebar__search input {
     width: 100%;
-    padding: 10px 12px 10px 36px;
+    padding: 10px 12px;
     border: 2px solid var(--color-border);
     border-radius: 8px;
     font-size: 14px;
     transition: border-color 0.2s;
+}
+
+.sidebar__search input::placeholder {
+    color: var(--color-text-muted);
 }
 
 .sidebar__search input:focus {
@@ -63,14 +60,70 @@
 .sidebar__scroll-area {
     flex: 1;
     overflow-y: auto;
+    min-height: 0;
+    margin: 24px 0 12px;
+    scrollbar-width: thin;
+}
+
+.sidebar__project-group + .sidebar__project-group {
+    margin-top: 16px;
+}
+
+.sidebar__section-title {
+    margin: 0 0 12px;
+    color: var(--color-text-muted);
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.sidebar__projects {
+    display: grid;
+    gap: 6px;
+    list-style: none;
+}
+
+.sidebar__project {
+    display: grid;
+    gap: 4px;
+    padding: 9px 11px;
+    border-radius: 8px;
+}
+
+.sidebar__project:is(:hover, [aria-current='page']) {
+    background: var(--color-control-hover);
+}
+
+.sidebar__project[aria-current='page'] {
+    box-shadow: inset 2px 0 var(--color-accent);
+}
+
+.sidebar__project:focus-visible {
+    outline: 2px solid var(--color-control-outline);
+    outline-offset: -2px;
+}
+
+.sidebar__project-name {
+    font-size: 15px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.sidebar__project-meta {
+    color: var(--color-text-muted);
+    font-size: 12px;
 }
 
 .sidebar__empty-text {
     font-size: 13px;
     color: var(--color-text-muted);
     text-align: center;
-    margin-top: 32px;
+    margin-top: 12px;
     line-height: 1.5;
+}
+
+.sidebar__empty-text button {
+    margin-top: 8px;
 }
 
 .sidebar__user {

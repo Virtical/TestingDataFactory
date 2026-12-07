@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute, GuestRoute, RootRoute } from './components/ProtectedRoute';
 import { LandingPage } from './pages/LandingPage';
@@ -6,8 +6,18 @@ import { HomePage } from './pages/HomePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { ProjectOverviewPage } from './pages/ProjectOverviewPage';
 import { BuilderPage } from './pages/BuilderPage';
+import { SavedProjectPage } from './pages/SavedProjectPage';
+import { Sidebar } from './components/Sidebar';
+
+function ProjectsLayout() {
+    return (
+        <div className="layout layout--projects">
+            <Sidebar />
+            <Outlet />
+        </div>
+    );
+}
 
 function App() {
     return (
@@ -18,9 +28,13 @@ function App() {
                         <Route path="/" element={<LandingPage />} />
                     </Route>
                     <Route element={<ProtectedRoute />}>
-                        <Route path="/dashboard" element={<HomePage />} />
-                        <Route path="/builder/:id?" element={<BuilderPage />} />
-                        <Route path="/project/:id" element={<ProjectOverviewPage />} />
+                        <Route element={<ProjectsLayout />}>
+                            <Route path="/dashboard" element={<HomePage />} />
+                            <Route path="/project/:id" element={<SavedProjectPage />} />
+                        </Route>
+                        <Route path="/builder" element={<BuilderPage />} />
+                        <Route path="/builder/:id" element={<SavedProjectPage edit />} />
+                        <Route path="/project/:id/edit" element={<SavedProjectPage edit />} />
                     </Route>
                     <Route element={<GuestRoute />}>
                         <Route path="/login" element={<LoginPage />} />

@@ -3,8 +3,8 @@ import { getProject, type SavedProject } from '../api/projects';
 import type { ApiError } from '../api/request';
 import { readDraft } from '../lib/builderModel';
 
-export function useProject(id: string | undefined) {
-    const [loaded, setLoaded] = useState<{ id: string; project?: SavedProject; error?: string }>();
+export function useProject(id: string, attempt: number) {
+    const [loaded, setLoaded] = useState<{ id: string; attempt: number; project?: SavedProject; error?: string }>();
 
     useEffect(() => {
         if (!id) return;
@@ -15,13 +15,15 @@ export function useProject(id: string | undefined) {
 
             const builderDocument = readDraft(JSON.stringify(project.builderDocument));
             setLoaded(builderDocument
-                ? { id, project: { ...project, builderDocument } }
-                : { id, error: 'Версия документа проекта не поддерживается.' });
+                ? { id, attempt, project: { ...project, builderDocument } }
+                : { id, attempt, error: 'Версия документа проекта не поддерживается редактором.' });
         }).catch((error: ApiError) => {
-            if (!controller.signal.aborted) setLoaded({ id, error: error.message });
+            if (!controller.signal.aborted) {
+                setLoaded({ id, attempt, error: error.status === 404 ? 'Проект не найден.' : error.message });
+            }
         });
         return () => controller.abort();
-    }, [id]);
+    }, [id, attempt]);
 
-    return loaded?.id === id ? loaded : undefined;
+    return loaded?.id === id && loaded.attempt === attempt ? loaded : undefined;
 }

@@ -60,6 +60,29 @@
     margin: 0 auto;
 }
 
+.saved-project__title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.project-load {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: center;
+    gap: 12px;
+    min-height: min(45dvh, 360px);
+    text-align: center;
+}
+
+.project-load p {
+    flex-basis: 100%;
+}
+
+.page__content:has(> .project-load) {
+    min-height: 100dvh;
+}
+
 .spec-info-card {
     background: var(--color-surface);
     border: 2px solid var(--color-border);
@@ -75,6 +98,10 @@
     flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 16px;
+}
+
+.spec-info-card__header:last-child {
+    margin-bottom: 0;
 }
 
 .spec-info-card__title {
@@ -333,36 +360,6 @@
 }
 
 @media (max-width: 640px) {
-    .layout--dataset {
-        flex-direction: column;
-    }
-
-    .layout--dataset > .sidebar {
-        width: 100%;
-        height: auto;
-        padding: 12px 16px;
-        gap: 12px;
-        border-right: 0;
-        border-bottom: 2px solid var(--color-border);
-    }
-
-    .layout--dataset .sidebar__logo {
-        padding: 0;
-    }
-
-    .layout--dataset .sidebar__nav {
-        flex-direction: row;
-    }
-
-    .layout--dataset .sidebar__new-btn {
-        width: auto;
-    }
-
-    .layout--dataset .sidebar__search {
-        min-width: 0;
-        flex: 1;
-    }
-
     .layout--dataset .topbar {
         gap: 12px;
         padding: 12px 16px;

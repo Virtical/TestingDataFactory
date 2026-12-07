@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { stringify } from 'yaml';
 import { validateDatasetSpecification, validateSpecification, type SpecificationValidation } from '../api/specifications';
 import { type ApiError } from '../api/request';
-import { createProject, updateProject, type SavedProject } from '../api/projects';
+import { createProject, getProject, updateProject, type ProjectSnapshot, type SavedProject } from '../api/projects';
 import {
     ArrowLeft,
     ArrowReturnLeft,
@@ -14,7 +14,6 @@ import {
     FileEarmarkCode,
 } from 'react-bootstrap-icons';
 import { useAuth } from '../context/AuthContext';
-import { useProject } from '../hooks/useProject';
 import { BuilderSidebar } from '../components/builder/BuilderSidebar';
 import { BuilderCanvas } from '../components/builder/BuilderCanvas';
 import { BuilderInspector } from '../components/builder/BuilderInspector';
@@ -22,6 +21,7 @@ import { BuilderBottomPanel, type BuilderEvent } from '../components/builder/Bui
 import { BuilderDialog, CreateItemDialog } from '../components/builder/BuilderDialog';
 import { BuilderYamlEditor } from '../components/builder/BuilderYamlEditor';
 import { readBuilderYaml } from '../lib/builderYaml';
+import { projectDraftStorageKey, projectSnapshotKey, readProjectDraft, type ProjectDraft } from '../lib/projectDraft';
 import {
     createSpecificationFile,
     isSpecificationFile,
@@ -48,8 +48,9 @@ import {
 import './BuilderPage.css';
 
 type History = { past: BuilderDocument[]; present: BuilderDocument; future: BuilderDocument[] };
-type HistoryAction = { type: 'change'; doc: BuilderDocument } | { type: 'undo' | 'redo' };
+type HistoryAction = { type: 'change' | 'reset'; doc: BuilderDocument } | { type: 'undo' | 'redo' };
 function historyReducer(state: History, action: HistoryAction): History {
+    if (action.type === 'reset') return { past: [], present: action.doc, future: [] };
     if (action.type === 'undo') {
         if (!state.past.length) return state;
         return {
@@ -88,6 +89,40 @@ type ValidationState = {
 };
 
 function initialBuilderState(storageKey: string, file: SpecificationFile | null, project?: SavedProject) {
+    if (project) {
+        let draft: ProjectDraft | null = null;
+        try {
+            draft = readProjectDraft(sessionStorage, projectDraftStorageKey(storageKey, project.id));
+            if (!draft) {
+                const legacyKey = `${storageKey}:${project.id}:${project.revision}`;
+                const legacyDoc = readDraft(localStorage.getItem(legacyKey));
+                const legacyYaml = localStorage.getItem(`${legacyKey}:yaml`);
+                if (legacyDoc || legacyYaml !== null) {
+                    const builderDocument = legacyDoc ?? project.builderDocument;
+                    draft = {
+                        revision: project.revision,
+                        snapshot: {
+                            name: builderDocument.name.trim() || 'Без названия',
+                            builderDocument,
+                            yamlSource: legacyYaml,
+                            editorView: legacyYaml === null ? 'builder' : 'yaml',
+                        },
+                    };
+                }
+            }
+        } catch {
+            // The server snapshot is still available if browser storage is blocked.
+        }
+        const snapshot = draft?.snapshot ?? project;
+        return {
+            doc: snapshot.builderDocument,
+            yamlContent: snapshot.yamlSource,
+            view: snapshot.editorView,
+            error: null,
+            conflict: draft && draft.revision !== project.revision ? project : null,
+            revision: draft?.revision ?? project.revision,
+        };
+    }
     if (file) {
         const parsed = readSpecification(file);
         const base = {
@@ -105,60 +140,57 @@ function initialBuilderState(storageKey: string, file: SpecificationFile | null,
             yamlContent: imported.error ? content : null,
             view: imported.error ? 'yaml' as const : 'builder' as const,
             error: imported.error,
+            conflict: null,
         };
     }
 
-    const fallback = {
-        doc: project?.builderDocument ?? emptyDocument(),
-        yamlContent: project?.yamlSource ?? null,
-        view: project?.editorView ?? 'builder',
-        error: null,
-    };
     try {
-        const draft = readDraft(localStorage.getItem(storageKey));
+        const draft = readProjectDraft(localStorage, projectDraftStorageKey(storageKey));
+        if (draft) return {
+            doc: draft.snapshot.builderDocument,
+            yamlContent: draft.snapshot.yamlSource,
+            view: draft.snapshot.editorView,
+            error: null,
+            conflict: null,
+        };
+        const doc = readDraft(localStorage.getItem(storageKey)) ?? emptyDocument();
         const yamlContent = localStorage.getItem(`${storageKey}:yaml`);
-        if (draft || yamlContent !== null) {
-            return {
-                doc: draft ?? fallback.doc,
-                yamlContent,
-                view: yamlContent === null ? 'builder' as const : 'yaml' as const,
-                error: null,
-            };
-        }
+        return { doc, yamlContent, view: yamlContent === null ? 'builder' as const : 'yaml' as const, error: null, conflict: null };
     } catch {
-        // Saving reports unavailable browser storage.
+        return { doc: emptyDocument(), yamlContent: null, view: 'builder' as const, error: null, conflict: null };
     }
-    return fallback;
 }
 
 export function BuilderPage() {
     const { user } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
-    const { id } = useParams();
-    const { project, error } = useProject(id) ?? {};
     const [file] = useState(() => (isSpecificationFile(location.state) ? location.state : null));
 
     useEffect(() => {
         if (!isSpecificationFile(location.state)) return;
-
-        // Consume the imported file so reload restores the edited draft, not the original file.
         navigate(
             { pathname: location.pathname, search: location.search, hash: location.hash },
             { replace: true, state: null },
         );
     }, [location, navigate]);
 
-    if (error) return <p role="alert">{error} <Link to="/dashboard">К проектам</Link></p>;
-    if (id && !project) return <p role="status">Загружаем проект…</p>;
-
-    const draftKey = `dataforge:builder:v1:${user?.email ?? 'local'}`;
-    const storageKey = project ? `${draftKey}:${project.id}:${project.revision}` : draftKey;
+    const storageKey = `dataforge:builder:v1:${user?.email ?? 'local'}`;
     return (
         <BuilderEditor
             key={storageKey}
             storageKey={storageKey}
-            file={project ? null : file}
+            file={file}
+        />
+    );
+}
+
+export function SavedProjectEditor({ project }: { project: SavedProject }) {
+    const { user } = useAuth();
+    return (
+        <BuilderEditor
+            storageKey={`dataforge:builder:v1:${user?.email ?? 'local'}`}
+            file={null}
             project={project}
         />
     );
@@ -181,13 +213,12 @@ function BuilderEditor({
         future: [],
     });
     const doc = history.present;
-    const yamlStorageKey = `${storageKey}:yaml`;
     const [yamlContent, setYamlContent] = useState<string | null>(initial.yamlContent);
     const [yamlResetSource, setYamlResetSource] = useState(initial.yamlContent);
     const [view, setView] = useState(initial.view);
     const serialized = useMemo(() => serializeSpecification(doc), [doc]);
     const yamlResult = useMemo(() => {
-        if (initial.error && yamlContent === initial.yamlContent) {
+        if (initial.error && doc === initial.doc && yamlContent === initial.yamlContent) {
             return { document: null, error: initial.error };
         }
 
@@ -195,34 +226,37 @@ function BuilderEditor({
             ? { document: doc, error: null }
             : readBuilderYaml(yamlContent, doc);
     }, [initial, yamlContent, doc, serialized]);
-    const currentDocument = view === 'yaml' ? (yamlResult.document ?? doc) : doc;
+    const currentDocument = view === 'yaml' && yamlContent !== yamlResetSource
+        ? (yamlResult.document ?? doc)
+        : doc;
     const yamlError = view === 'yaml' ? yamlResult.error : null;
     const hasYamlChanges = yamlContent !== null && yamlContent !== serialized;
     const [selection, setSelection] = useState<Selection>({ kind: 'generation' });
     const [dialog, setDialog] = useState<Dialog | null>(null);
     const [events, setEvents] = useState<BuilderEvent[]>([]);
     const [bottomTab, setBottomTab] = useState('Правила (CEL)');
-    const [savedDocument, setSavedDocument] = useState<BuilderDocument | null>(null);
+    const [saved, setSaved] = useState(() => project ? {
+        revision: initial.revision ?? project.revision,
+        key: projectSnapshotKey(project),
+    } : null);
+    const [conflict, setConflict] = useState(initial.conflict);
+    const [showConflict, setShowConflict] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState('');
-    const [projectError, setProjectError] = useState('');
-    const [isSavingProject, setIsSavingProject] = useState(false);
-    const projectRequest = useRef<AbortController | null>(null);
+    const [draftError, setDraftError] = useState('');
     const [notice, setNotice] = useState('');
     const [menuOpen, setMenuOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => () => projectRequest.current?.abort(), []);
-
-    useEffect(() => {
-        if (!importedFile) return;
-
-        try {
-            localStorage.setItem(storageKey, JSON.stringify(initial.doc));
-            setSavedDocument(initial.doc);
-        } catch {
-            setSaveError('Не удалось сохранить загруженную спецификацию в браузере.');
-        }
-    }, [initial, importedFile, storageKey]);
+    const saveRequest = useRef<AbortController | null>(null);
+    const snapshot = useMemo<ProjectSnapshot>(() => ({
+        name: currentDocument.name.trim() || 'Без названия',
+        builderDocument: currentDocument,
+        yamlSource: yamlContent,
+        editorView: view,
+    }), [currentDocument, yamlContent, view]);
+    const snapshotKey = useMemo(() => projectSnapshotKey(snapshot), [snapshot]);
+    const draftKey = projectDraftStorageKey(storageKey, project?.id);
+    const dirty = saved?.key !== snapshotKey;
 
     const source = view === 'yaml' ? (yamlContent ?? serialized) : serialized;
     const serializationError = view === 'builder' && hasDuplicateNames(doc)
@@ -309,7 +343,9 @@ function BuilderEditor({
                 setNotice('Исправьте ошибку YAML или отмените изменения, чтобы вернуться к схеме.');
                 return false;
             }
-            if (hasYamlChanges) change(currentDocument, 'Применены изменения из YAML');
+            if (hasYamlChanges && yamlResult.document !== doc && yamlResult.document) {
+                change(yamlResult.document, 'Применены изменения из YAML');
+            }
         } else {
             if (serializationError) {
                 setBottomTab('Диагностика');
@@ -326,57 +362,138 @@ function BuilderEditor({
     const selectItem = (nextSelection: Selection) => {
         if (switchView('builder')) setSelection(nextSelection);
     };
-    const save = useCallback(
-        (manual = false) => {
-            try {
-                if (yamlError && yamlContent !== null) {
-                    localStorage.setItem(yamlStorageKey, yamlContent);
-                    setSaveError('');
-                    if (manual) setNotice('Исходный YAML сохранён в браузере.');
-                    return true;
-                }
-                localStorage.setItem(storageKey, JSON.stringify(currentDocument));
-                localStorage.removeItem(yamlStorageKey);
-                if (currentDocument !== doc) {
-                    dispatch({ type: 'change', doc: currentDocument });
-                }
-                setYamlContent(null);
-                setSavedDocument(currentDocument);
-                setSaveError('');
-                if (manual) {
-                    setNotice('Спецификация сохранена в этом браузере');
-                    addEvent('Спецификация сохранена в браузере');
-                }
-                return true;
-            } catch {
-                setSaveError(
-                    'Не удалось сохранить черновик в браузере. Скачайте YAML или JSON, чтобы сохранить работу.',
-                );
-                return false;
-            }
-        },
-        [doc, currentDocument, yamlError, yamlContent, storageKey, yamlStorageKey, addEvent],
-    );
     useEffect(() => {
+        let error = '';
         try {
-            if (yamlContent === null) localStorage.removeItem(yamlStorageKey);
-            else localStorage.setItem(yamlStorageKey, yamlContent);
+            const storage = project ? sessionStorage : localStorage;
+            if (dirty) {
+                const draft: ProjectDraft = { snapshot, revision: saved?.revision ?? null };
+                storage.setItem(draftKey, JSON.stringify(draft));
+            } else {
+                storage.removeItem(draftKey);
+            }
+            if (project) {
+                const legacyKey = `${storageKey}:${project.id}:${project.revision}`;
+                localStorage.removeItem(legacyKey);
+                localStorage.removeItem(`${legacyKey}:yaml`);
+            }
         } catch {
-            setSaveError('Не удалось сохранить черновик YAML в браузере. Не закрывайте редактор.');
+            error = 'Не удалось сохранить черновик в браузере.';
         }
-    }, [yamlContent, yamlStorageKey]);
-    useEffect(() => {
-        if (view === 'yaml') return;
-        const timeout = window.setTimeout(() => save(), 350);
-        return () => window.clearTimeout(timeout);
-    }, [save, view]);
+        let cancelled = false;
+        queueMicrotask(() => {
+            if (!cancelled) setDraftError(error);
+        });
+        return () => { cancelled = true; };
+    }, [snapshot, dirty, saved?.revision, project, draftKey, storageKey]);
+    useEffect(() => () => saveRequest.current?.abort(), []);
+
+    const save = useCallback(async ({ overwrite, openGeneration = false }: {
+        overwrite?: SavedProject;
+        openGeneration?: boolean;
+    } = {}) => {
+        if (saveRequest.current) return;
+        if (conflict && !overwrite) {
+            setShowConflict(true);
+            return;
+        }
+        if (snapshot.name.length > 200) {
+            setSaveError('Название проекта должно содержать не более 200 символов.');
+            return;
+        }
+        if (project && !dirty && !overwrite) {
+            if (openGeneration) navigate(`/project/${project.id}`, { replace: true });
+            return;
+        }
+
+        const controller = new AbortController();
+        saveRequest.current = controller;
+        setIsSaving(true);
+        setSaveError('');
+        setShowConflict(false);
+        try {
+            const serverProject = project && saved
+                ? await updateProject(project.id, snapshot, overwrite?.revision ?? saved.revision, controller.signal)
+                : await createProject(snapshot, controller.signal);
+            if (controller.signal.aborted) return;
+            if (!project) {
+                try {
+                    for (const key of [draftKey, storageKey, `${storageKey}:yaml`]) localStorage.removeItem(key);
+                } catch {
+                    // A successful server save can continue if browser storage is blocked.
+                }
+            }
+            if (openGeneration || !project) {
+                if (project) {
+                    try {
+                        sessionStorage.removeItem(draftKey);
+                    } catch {
+                        // The project has already been saved on the server.
+                    }
+                }
+                navigate(openGeneration
+                    ? `/project/${serverProject.id}`
+                    : `/project/${serverProject.id}/edit`, { replace: true });
+                return;
+            }
+            setSaved({ revision: serverProject.revision, key: snapshotKey });
+            if (snapshot.builderDocument !== doc) {
+                dispatch({ type: 'change', doc: snapshot.builderDocument });
+            }
+            setYamlResetSource(snapshot.yamlSource);
+            setConflict(null);
+            setNotice('Проект сохранён.');
+            addEvent('Проект сохранён');
+        } catch (error) {
+            if (controller.signal.aborted) return;
+            const apiError = error as ApiError;
+            if (apiError.status === 409 && project) {
+                try {
+                    const latest = await getProject(project.id, controller.signal);
+                    if (!controller.signal.aborted) {
+                        setConflict(latest);
+                        setShowConflict(true);
+                    }
+                } catch {
+                    if (!controller.signal.aborted) {
+                        setSaveError('Проект изменился на сервере. Не удалось загрузить новую версию. Повторите сохранение.');
+                    }
+                }
+            } else {
+                setSaveError(apiError.status === 413
+                    ? 'Размер проекта превышает 5 МБ.'
+                    : Object.values(apiError.fields ?? {})[0] ?? apiError.message ?? 'Не удалось сохранить проект.');
+            }
+        } finally {
+            if (saveRequest.current === controller) saveRequest.current = null;
+            if (!controller.signal.aborted) setIsSaving(false);
+        }
+    }, [conflict, snapshot, doc, project, dirty, saved, snapshotKey, draftKey, storageKey, navigate, addEvent]);
+
+    const openServerVersion = (latest: SavedProject) => {
+        if (!readDraft(JSON.stringify(latest.builderDocument))) {
+            setShowConflict(false);
+            setSaveError('Версия документа проекта на сервере не поддерживается редактором.');
+            return;
+        }
+        dispatch({ type: 'reset', doc: latest.builderDocument });
+        setYamlContent(latest.yamlSource);
+        setYamlResetSource(latest.yamlSource);
+        setView(latest.editorView);
+        setSaved({ revision: latest.revision, key: projectSnapshotKey(latest) });
+        setSelection({ kind: 'generation' });
+        setConflict(null);
+        setSaveError('');
+        setShowConflict(false);
+    };
+
     useEffect(() => {
         const handler = (event: BeforeUnloadEvent) => {
-            if (savedDocument !== doc || hasYamlChanges) event.preventDefault();
+            if ((dirty && (project || draftError)) || isSaving) event.preventDefault();
         };
         window.addEventListener('beforeunload', handler);
         return () => window.removeEventListener('beforeunload', handler);
-    }, [doc, savedDocument, hasYamlChanges]);
+    }, [dirty, isSaving, project, draftError]);
     useEffect(() => {
         if (!notice) return;
         const timeout = window.setTimeout(() => setNotice(''), 4500);
@@ -387,7 +504,7 @@ function BuilderEditor({
             if (!(event.ctrlKey || event.metaKey)) return;
             if (event.key.toLowerCase() === 's') {
                 event.preventDefault();
-                save(true);
+                void save();
                 return;
             }
             if (view === 'yaml') return;
@@ -424,36 +541,6 @@ function BuilderEditor({
             document.removeEventListener('keydown', escape);
         };
     }, [menuOpen]);
-
-    const openGeneration = async () => {
-        if (projectRequest.current || !save()) return;
-
-        const controller = new AbortController();
-        projectRequest.current = controller;
-        setIsSavingProject(true);
-        setProjectError('');
-        const snapshot = {
-            name: currentDocument.name,
-            builderDocument: currentDocument,
-            yamlSource: view === 'yaml' ? source : null,
-            editorView: view,
-        };
-
-        try {
-            const saved = project
-                ? await updateProject(project, snapshot, controller.signal)
-                : await createProject(snapshot, controller.signal);
-            if (!controller.signal.aborted) navigate(`/project/${saved.id}`, { replace: true });
-        } catch (err) {
-            if (!controller.signal.aborted) {
-                const error = err as ApiError;
-                setProjectError(error.fields?.name ?? error.message);
-            }
-        } finally {
-            projectRequest.current = null;
-            if (!controller.signal.aborted) setIsSavingProject(false);
-        }
-    };
 
     const file = () => createSpecificationFile(currentDocument.name, source);
     const download = async (format: 'yaml' | 'json') => {
@@ -631,7 +718,10 @@ function BuilderEditor({
                 : `тип «${selectedType?.name}»`;
 
     return (
-        <main className={`builder-layout${view === 'yaml' ? ' builder-layout--yaml' : ''}`}>
+        <main
+            className={`builder-layout${view === 'yaml' ? ' builder-layout--yaml' : ''}`}
+            inert={isSaving}
+        >
             <BuilderSidebar
                 doc={doc}
                 selection={activeSelection}
@@ -646,11 +736,9 @@ function BuilderEditor({
             <header className="builder-header">
                 <button
                     className="builder-icon-button"
-                    aria-label="Вернуться к проектам"
-                    title="Вернуться к проектам"
-                    onClick={() => {
-                        if (save()) navigate('/dashboard');
-                    }}
+                    aria-label={project ? 'Вернуться к проекту' : 'Вернуться к проектам'}
+                    title={project ? 'Вернуться к проекту' : 'Вернуться к проектам'}
+                    onClick={() => navigate(project ? `/project/${project.id}` : '/dashboard')}
                 >
                     <ArrowLeft size={19} />
                 </button>
@@ -690,20 +778,20 @@ function BuilderEditor({
                     className="builder-save-state"
                     role="status"
                 >
-                    {yamlError ? (
-                        'Редактирование исходного YAML'
-                    ) : hasYamlChanges ? (
-                        'Изменения YAML не применены'
+                    {isSaving ? (
+                        'Сохраняем проект…'
+                    ) : conflict ? (
+                        'Конфликт версий'
                     ) : saveError ? (
                         'Не сохранено'
-                    ) : savedDocument === doc ? (
+                    ) : !dirty ? (
                         <>
-                            <Check2 size={14} /> Сохранено в браузере
+                            <Check2 size={14} /> Проект сохранён
                         </>
-                    ) : view === 'yaml' ? (
+                    ) : project ? (
                         'Есть несохранённые изменения'
                     ) : (
-                        'Сохранение…'
+                        'Черновик проекта'
                     )}
                 </span>
                 <div className="builder-header__history">
@@ -735,7 +823,9 @@ function BuilderEditor({
                     ref={menuRef}
                 >
                     <div className="builder-save__buttons">
-                        <button onClick={() => save(true)}>Сохранить</button>
+                        <button disabled={isSaving} onClick={() => void save()}>
+                            {isSaving ? 'Сохраняем…' : 'Сохранить'}
+                        </button>
                         <button
                             aria-label="Варианты сохранения"
                             aria-expanded={menuOpen}
@@ -764,18 +854,17 @@ function BuilderEditor({
                                 Открыть YAML
                             </button>
                             <button
-                                disabled={!canGenerate || isSavingProject}
+                                disabled={!canGenerate || isSaving}
                                 title={validationStatus}
-                                onClick={() => void openGeneration()}
+                                onClick={() => void save({ openGeneration: true })}
                             >
                                 <Check2 size={16} />
-                                {isSavingProject ? 'Сохраняем проект…' : 'Спецификация готова'}
+                                {isSaving ? 'Сохраняем проект…' : 'Спецификация готова'}
                             </button>
                             <p role="status">{validationStatus}</p>
-                            {projectError && <p role="alert">{projectError}</p>}
                             <p>
                                 {view === 'yaml'
-                                    ? 'Чтобы применить YAML, нажмите «Сохранить».'
+                                    ? 'Для применения YAML откройте вкладку «Конструктор».'
                                     : 'Черновик автоматически сохраняется в этом браузере.'}
                             </p>
                         </div>
@@ -833,22 +922,41 @@ function BuilderEditor({
                     onAddTable={() => setDialog({ kind: 'table' })}
                 />
             )}
-            {(notice || saveError) && (
+            {(notice || saveError || draftError) && (
                 <div
-                    className={`builder-notice${saveError ? ' builder-notice--error' : ''}`}
-                    role={saveError ? 'alert' : 'status'}
+                    className={`builder-notice${saveError || draftError ? ' builder-notice--error' : ''}`}
+                    role={saveError || draftError ? 'alert' : 'status'}
                 >
-                    {saveError || notice}
+                    {saveError || draftError || notice}
                     <button
                         aria-label="Закрыть уведомление"
                         onClick={() => {
                             setNotice('');
                             setSaveError('');
+                            setDraftError('');
                         }}
                     >
                         ×
                     </button>
                 </div>
+            )}
+            {showConflict && conflict && (
+                <BuilderDialog title="Проект изменился на сервере" onClose={() => setShowConflict(false)}>
+                    <div className="builder-dialog__body">
+                        <p className="builder-hint">
+                            Ваши правки остались в редакторе. Вы можете заменить серверную версию своими правками
+                            или открыть серверную версию и сбросить локальные изменения.
+                        </p>
+                        <div className="builder-dialog__actions">
+                            <button className="builder-button" onClick={() => openServerVersion(conflict)}>
+                                Открыть версию сервера
+                            </button>
+                            <button className="builder-button builder-button--primary" onClick={() => void save({ overwrite: conflict })}>
+                                Сохранить мои правки
+                            </button>
+                        </div>
+                    </div>
+                </BuilderDialog>
             )}
             {dialog && dialog.kind !== 'delete' && (
                 <CreateItemDialog
