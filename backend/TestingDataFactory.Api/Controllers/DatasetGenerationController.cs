@@ -2,7 +2,9 @@ using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
+using TestingDataFactory.Api.Controllers.Extensions;
 using TestingDataFactory.Api.Controllers.Request;
+using TestingDataFactory.Api.Controllers.Response;
 using TestingDataFactory.Api.Datasets;
 using TestingDataFactory.Core.Specifications.Diagnostics;
 
@@ -11,7 +13,7 @@ namespace TestingDataFactory.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/datasets")]
-public sealed class DatasetGenerationController : ControllerBase
+public sealed class DatasetGenerationController(DatasetArchive archive, DatasetObjectStorage storage) : ControllerBase
 {
     private const int MaxFileBytes = 20 * 1024 * 1024;
 
@@ -21,13 +23,13 @@ public sealed class DatasetGenerationController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Generate([FromBody] GenerateDatasetRequest request, CancellationToken token)
     {
         var prepared = PreparedDataset.Prepare(request.Specification, request.Format);
-        if (prepared.Generation is not { } generated)
+        if (prepared.Generation is not { } generated || prepared.Format is not { } format)
             return InvalidSpecification(prepared.Diagnostics);
 
-        var format = prepared.Format;
         var zip = format == "csv" && prepared.TableCount > 1;
         var (contentType, fileName) = format == "json"
             ? ("application/json", "dataset.json")
@@ -53,14 +55,81 @@ public sealed class DatasetGenerationController : ControllerBase
                 "Не удалось подготовить файл. Уменьшите объём данных. Максимальный размер файла — 20 МБ."));
         }
 
-        Response.ContentType = contentType;
-        Response.ContentLength = file.Length;
-        Response.Headers.ContentDisposition = $"attachment; filename=\"{fileName}\"";
-        Response.Headers.CacheControl = "no-store";
-        Response.Headers["X-Generation-Seed"] = generated.Seed!.Value.ToString(CultureInfo.InvariantCulture);
-        await file.DrainBufferAsync(Response.Body, token);
+        var seed = generated.Seed!.Value;
+        if (storage.Enabled)
+        {
+            var userId = User.GetRequiredUserId();
+            var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+            await using var upload = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
+                bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+
+            await file.DrainBufferAsync(upload, token);
+            upload.Position = 0;
+            var id = await archive.SaveAsync(userId, format, fileName, contentType, seed, upload, token);
+            upload.Position = 0;
+
+            WriteDownloadHeaders(contentType, fileName, upload.Length, seed);
+            Response.Headers["X-Dataset-Id"] = id.ToString();
+            await upload.CopyToAsync(Response.Body, token);
+        }
+        else
+        {
+            WriteDownloadHeaders(contentType, fileName, file.Length, seed);
+            await file.DrainBufferAsync(Response.Body, token);
+        }
+
         return new EmptyResult();
     }
+
+    /// <summary>Возвращает сохранённые датасеты текущего пользователя, начиная с новых.</summary>
+    [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType<IReadOnlyList<DatasetArtifactResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<DatasetArtifactResponse>>> List(
+        CancellationToken token, [FromQuery] int offset = 0, [FromQuery] int limit = 50)
+    {
+        if (!ModelState.IsValid || offset < 0 || limit is < 1 or > 100)
+            return BadRequest(ErrorResponse.Create(ErrorCode.ValidationError,
+                "Укажите offset от 0 и limit от 1 до 100."));
+
+        return Ok(await archive.ListAsync(User.GetRequiredUserId(), offset, limit, token));
+    }
+
+    /// <summary>Скачивает сохранённый файл датасета. Доступен только владельцу.</summary>
+    [HttpGet("{id:guid}/download")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> Download(Guid id, CancellationToken token)
+    {
+        var artifact = await archive.FindAsync(User.GetRequiredUserId(), id, token);
+        if (artifact is null)
+            return DatasetNotFound();
+
+        using var stored = await storage.OpenAsync(artifact, token);
+        if (stored is null)
+            return DatasetNotFound();
+
+        WriteDownloadHeaders(artifact.ContentType, artifact.FileName, stored.ContentLength, artifact.Seed);
+        Response.Headers["X-Dataset-Id"] = artifact.Id.ToString();
+        await stored.ResponseStream.CopyToAsync(Response.Body, token);
+        return new EmptyResult();
+    }
+
+    private void WriteDownloadHeaders(string contentType, string fileName, long contentLength, int seed)
+    {
+        Response.ContentType = contentType;
+        Response.ContentLength = contentLength;
+        Response.Headers.ContentDisposition = $"attachment; filename=\"{fileName}\"";
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers["X-Generation-Seed"] = seed.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private NotFoundObjectResult DatasetNotFound() =>
+        NotFound(ErrorResponse.Create(ErrorCode.DatasetNotFound, "Датасет не найден"));
 
     private BadRequestObjectResult InvalidSpecification(IReadOnlyList<SpecificationDiagnostic> diagnostics)
     {

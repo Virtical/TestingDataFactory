@@ -1,9 +1,8 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TestingDataFactory.Api.Controllers.Extensions;
 using TestingDataFactory.Api.Controllers.Request;
 using TestingDataFactory.Api.Controllers.Response;
-using TestingDataFactory.Api.Errors;
 using TestingDataFactory.Specifications;
 
 namespace TestingDataFactory.Api.Controllers;
@@ -23,7 +22,7 @@ public sealed class SpecificationJobsController(SpecificationJobService jobs) : 
     public async Task<ActionResult<SpecificationJobResponse>> Start(
         [FromBody] GenerateSpecificationRequest request, CancellationToken cancellationToken)
     {
-        var job = await jobs.StartAsync(GetUserId(), request.Prompt.Trim(), cancellationToken);
+        var job = await jobs.StartAsync(User.GetRequiredUserId(), request.Prompt.Trim(), cancellationToken);
         return AcceptedAtAction(nameof(Get), new { jobId = job.JobId }, ToResponse(job));
     }
 
@@ -35,19 +34,11 @@ public sealed class SpecificationJobsController(SpecificationJobService jobs) : 
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<SpecificationJobResponse>> Get(Guid jobId, CancellationToken cancellationToken)
     {
-        var job = await jobs.FindAsync(jobId, GetUserId(), cancellationToken);
+        var job = await jobs.FindAsync(jobId, User.GetRequiredUserId(), cancellationToken);
         if (job is null)
             return NotFound(ErrorResponse.Create(ErrorCode.SpecificationJobNotFound, "Черновик не найден"));
 
         return Ok(ToResponse(job));
-    }
-
-    private Guid GetUserId()
-    {
-        if (Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) && userId != Guid.Empty)
-            return userId;
-
-        throw new ApiException(StatusCodes.Status401Unauthorized, ErrorCode.Unauthorized, "Требуется вход в систему");
     }
 
     private static SpecificationJobResponse ToResponse(SpecificationJob job) =>

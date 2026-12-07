@@ -9,6 +9,7 @@ using TestingDataFactory.Data;
 using TestingDataFactory.Contracts;
 using TestingDataFactory.Users;
 using TestingDataFactory.Messaging;
+using TestingDataFactory.Projects;
 using TestingDataFactory.Specifications;
 
 namespace TestingDataFactory;
@@ -27,6 +28,7 @@ public static class ServiceCollectionExtensions
         
         services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddScoped<UserService>();
+        services.AddScoped<ProjectService>();
         services.AddScoped<SpecificationJobService>();
         services.AddScoped<SpecificationJobEventHandler>();
         

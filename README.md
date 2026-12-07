@@ -63,6 +63,23 @@ npm install
 npm run dev
 ```
 
+## Хранение датасетов в Yandex Object Storage
+
+Создайте приватный бакет и статический ключ сервисного аккаунта. Для загрузки и скачивания файлов дайте аккаунту роль `storage.uploader` на этот бакет. [Управление доступом к Object Storage](https://yandex.cloud/ru/docs/storage/security/)
+
+Передайте API параметры через переменные окружения. Значения ключа храните в настройках секретов окружения.
+
+| Переменная | Значение |
+| --- | --- |
+| `DatasetStorage__Enabled` | `true` включает сохранение. По умолчанию `false`. |
+| `DatasetStorage__Bucket` | Имя существующего приватного бакета. |
+| `DatasetStorage__AccessKeyId` | Идентификатор статического ключа. |
+| `DatasetStorage__SecretAccessKey` | Секретная часть статического ключа. |
+| `DatasetStorage__Endpoint` | По умолчанию `https://s3.yandexcloud.net`. |
+| `DatasetStorage__Region` | По умолчанию `ru-central1`. |
+
+Включённое хранилище сохраняет CSV, ZIP или JSON перед выдачей файла через `POST /api/datasets/generate`. Ответ содержит `X-Dataset-Id`. В PostgreSQL хранится метаинформация, а файл доступен владельцу через `GET /api/datasets/{id}/download`. Список последних файлов возвращает `GET /api/datasets?offset=0&limit=50`. Для таблицы метаданных нужна миграция `AddDatasetArtifacts`. В Development она применяется при запуске API.
+
 ## Локальные адреса
 
 | Сервис | Адрес |

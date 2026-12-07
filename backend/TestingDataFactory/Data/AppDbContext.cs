@@ -1,6 +1,8 @@
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using TestingDataFactory.Configuration;
+using TestingDataFactory.Datasets;
+using TestingDataFactory.Projects;
 using TestingDataFactory.Users;
 using TestingDataFactory.Specifications;
 
@@ -10,6 +12,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<SpecificationJob> SpecificationJobs => Set<SpecificationJob>();
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<DatasetArtifact> DatasetArtifacts => Set<DatasetArtifact>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -33,6 +37,33 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             user.Property(u => u.FirstName).HasMaxLength(100);
             user.Property(u => u.LastName).HasMaxLength(100);
             user.Property(u => u.Email).HasMaxLength(256);
+        });
+
+        modelBuilder.Entity<Project>(project =>
+        {
+            project.Property(p => p.Id).ValueGeneratedNever();
+            project.Property(p => p.Name).HasMaxLength(Project.MaxNameLength);
+            project.Property(p => p.BuilderDocument).HasColumnType("jsonb");
+            project.Property(p => p.EditorView).HasMaxLength(16);
+            project.Property(p => p.Revision).IsConcurrencyToken();
+            project.HasIndex(p => new { p.UserId, p.UpdatedAt, p.Id }).IsDescending(false, true, false);
+            project.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(p => p.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DatasetArtifact>(artifact =>
+        {
+            artifact.Property(a => a.Id).ValueGeneratedNever();
+            artifact.HasIndex(a => new { a.UserId, a.CreatedAt, a.Id })
+                .IsDescending(false, true, false)
+                .HasFilter("\"StoredAt\" IS NOT NULL");
+            artifact.HasIndex(a => a.UserId);
+            artifact.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(a => a.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

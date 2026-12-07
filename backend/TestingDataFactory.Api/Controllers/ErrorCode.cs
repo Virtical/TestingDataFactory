@@ -19,5 +19,13 @@ public enum ErrorCode
     [JsonStringEnumMemberName("INVALID_CREDENTIALS")]
     InvalidCredentials = 12,
     [JsonStringEnumMemberName("SPECIFICATION_JOB_NOT_FOUND")]
-    SpecificationJobNotFound = 20
+    SpecificationJobNotFound = 20,
+    [JsonStringEnumMemberName("PROJECT_NOT_FOUND")]
+    ProjectNotFound = 30,
+    [JsonStringEnumMemberName("PROJECT_REVISION_CONFLICT")]
+    ProjectRevisionConflict = 31,
+    [JsonStringEnumMemberName("DATASET_NOT_FOUND")]
+    DatasetNotFound = 40,
+    [JsonStringEnumMemberName("DATASET_STORAGE_UNAVAILABLE")]
+    DatasetStorageUnavailable = 41
 }
