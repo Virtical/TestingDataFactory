@@ -102,6 +102,7 @@ export function BuilderInspector({
         selection.kind === 'type'
             ? doc.types.find(item => item.id === selection.typeId)
             : undefined;
+    const isStructureSelection = Boolean(table || customType);
     const [typeNameError, setTypeNameError] = useState('');
     const patchField = (patch: Partial<BuilderField>) => {
         if (table && field) onChange(updateField(doc, table.id, field.id, patch));
@@ -131,7 +132,9 @@ export function BuilderInspector({
                   : table.name
               : customType
                 ? 'Пользовательский тип данных'
-                : 'Общие настройки генерации';
+                : selection.kind === 'generation'
+                  ? 'Общие настройки генерации'
+                  : 'Параметры спецификации';
     const tabs = [
         'Основные',
         'Описание',
@@ -164,7 +167,7 @@ export function BuilderInspector({
                 <h2 title={title}>{title}</h2>
                 <p>{subtitle}</p>
             </div>
-            {selection.kind !== 'generation' && (
+            {isStructureSelection && (
                 <Tabs
                     tabs={tabs}
                     active={tab}
@@ -173,7 +176,7 @@ export function BuilderInspector({
                 />
             )}
 
-            {selection.kind !== 'generation' && tab === 'Описание' ? (
+            {isStructureSelection && tab === 'Описание' ? (
                 <section className="builder-inspector__section">
                     <Control
                         label="Описание"
@@ -801,7 +804,7 @@ export function BuilderInspector({
                     )}
                 </>
             )}
-            {selection.kind !== 'generation' && (
+            {isStructureSelection && (
                 <button
                     className="builder-button builder-delete"
                     onClick={onDelete}

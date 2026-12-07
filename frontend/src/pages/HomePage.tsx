@@ -187,7 +187,7 @@ export function HomePage() {
                             )}
                             
                             <div className="create-spec__input-actions">
-                                <button type="submit" className="btn btn--primary create-spec__draft-btn" disabled={isBusy || !description.trim()}>
+                                <button type="submit" className="btn btn--primary" disabled={isBusy || !description.trim()}>
                                     {isSubmitting ? 'Запускаем…' : 'Создать черновик'}
                                 </button>
                             </div>
@@ -226,7 +226,7 @@ export function HomePage() {
                         <div className="create-spec__cards">
                             <button
                                 type="button"
-                                className="spec-card spec-card--upload"
+                                className="spec-card spec-card--action"
                                 onClick={() => navigate('/builder')}
                                 aria-label="Собрать в конструкторе"
                             >
@@ -242,7 +242,7 @@ export function HomePage() {
 
                             <button
                                 type="button"
-                                className="spec-card spec-card--upload"
+                                className="spec-card spec-card--action"
                                 onClick={() => fileInputRef.current?.click()}
                                 disabled={isBusy}
                                 aria-label="Загрузить спецификацию"

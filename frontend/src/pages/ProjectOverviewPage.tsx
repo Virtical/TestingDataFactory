@@ -164,7 +164,7 @@ function DatasetOverview({ projectId, file }: { projectId: string; file: Specifi
                                 </button>
                                 <div className="action-card__format">
                                     <label htmlFor="dataset-format">Формат</label>
-                                    <select id="dataset-format" value={format} disabled={isGenerating} onChange={event => setFormat(event.target.value as DatasetFormat)}>
+                                    <select className="form-select" id="dataset-format" value={format} disabled={isGenerating} onChange={event => setFormat(event.target.value as DatasetFormat)}>
                                         <option value="csv">CSV</option>
                                         <option value="json">JSON</option>
                                     </select>

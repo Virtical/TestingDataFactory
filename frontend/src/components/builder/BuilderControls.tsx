@@ -32,6 +32,7 @@ export function Select({
     return (
         <span className="builder-select">
             <select
+                className="form-select"
                 value={value}
                 onChange={event => onChange(event.target.value)}
                 aria-label={label}

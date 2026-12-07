@@ -1,4 +1,4 @@
-import { CheckCircle, Clock, ExclamationCircle, PlusLg, Trash3 } from 'react-bootstrap-icons';
+import { CheckCircle, Clock, ExclamationCircle, PlusLg, Trash3, XCircle } from 'react-bootstrap-icons';
 import {
     newId,
     type BuilderDocument,
@@ -34,7 +34,15 @@ export function BuilderBottomPanel({
     selection: Selection;
     onSelect: (selection: Selection) => void;
 }) {
-    const errors = diagnostics.filter(item => item.severity === 'error');
+    const hasErrors = diagnostics.some(item => item.severity === 'error');
+    const hasWarnings = diagnostics.some(item => item.severity === 'warning');
+    const validationIcon = hasErrors
+        ? { Icon: XCircle, className: 'builder-text-error', label: 'Ошибка' }
+        : hasWarnings
+            ? { Icon: ExclamationCircle, className: 'builder-text-warning', label: 'Предупреждение' }
+            : isValidated
+                ? { Icon: CheckCircle, className: 'builder-text-success', label: 'Проверка пройдена' }
+                : null;
 
     const addRule = () =>
         onChange(
@@ -76,18 +84,10 @@ export function BuilderBottomPanel({
                         {item === 'Диагностика' && diagnostics.length > 0 && (
                             <span className="builder-count">{diagnostics.length}</span>
                         )}
-                        {item === 'Валидация' &&
-                            (errors.length ? (
-                                <ExclamationCircle
-                                    className="builder-text-warning"
-                                    size={17}
-                                />
-                            ) : isValidated ? (
-                                <CheckCircle
-                                    className="builder-text-success"
-                                    size={17}
-                                />
-                            ) : null)}
+                        {item === 'Валидация' && validationIcon && (
+                            <validationIcon.Icon className={validationIcon.className} size={17}
+                                role="img" aria-label={validationIcon.label} />
+                        )}
                     </button>
                 ))}
             </div>
@@ -218,14 +218,9 @@ export function BuilderBottomPanel({
                                 key={index}
                                 onClick={() => item.selection && onSelect(item.selection)}
                             >
-                                <ExclamationCircle
-                                    size={17}
-                                    className={
-                                        item.severity === 'error'
-                                            ? 'builder-text-error'
-                                            : 'builder-text-warning'
-                                    }
-                                />
+                                {item.severity === 'error'
+                                    ? <XCircle size={17} className="builder-text-error" role="img" aria-label="Ошибка" />
+                                    : <ExclamationCircle size={17} className="builder-text-warning" role="img" aria-label="Предупреждение" />}
                                 <span>{item.message}</span>
                             </button>
                         ))
@@ -242,23 +237,16 @@ export function BuilderBottomPanel({
                     )
                 ) : (
                     <div className="builder-validation">
-                        {errors.length ? (
-                            <ExclamationCircle
-                                size={27}
-                                className="builder-text-warning"
-                            />
-                        ) : isValidated ? (
-                            <CheckCircle
-                                size={27}
-                                className="builder-text-success"
-                            />
-                        ) : null}
+                        {validationIcon && (
+                            <validationIcon.Icon className={validationIcon.className} size={27}
+                                role="img" aria-label={validationIcon.label} />
+                        )}
                         <div>
                             <strong role="status">{validationStatus}</strong>
                             {onRetryValidation && (
                                 <button className="builder-inline-link" onClick={onRetryValidation}>Повторить проверку</button>
                             )}
-                            {errors.length > 0 && (
+                            {hasErrors && (
                                 <button
                                     className="builder-inline-link"
                                     onClick={() => onTabChange('Диагностика')}

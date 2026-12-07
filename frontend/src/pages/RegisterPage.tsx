@@ -17,10 +17,12 @@ export function RegisterPage() {
     const [error, setError] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const canSubmit = !isSubmitting && [firstName, lastName, email, password, confirmPassword]
+        .every(value => value.trim() !== '');
 
     const handleSubmit = async (e: SubmitEvent) => {
         e.preventDefault();
-        if (isSubmitting) return;
+        if (!canSubmit) return;
         setError(null);
         setFieldErrors({});
 
@@ -86,6 +88,7 @@ export function RegisterPage() {
                                 </label>
                                 <input
                                     id="firstName"
+                                    aria-invalid={Boolean(fieldErrors.firstName)}
                                     type="text"
                                     className="form-field__input"
                                     placeholder="Иван"
@@ -105,6 +108,7 @@ export function RegisterPage() {
                                 </label>
                                 <input
                                     id="lastName"
+                                    aria-invalid={Boolean(fieldErrors.lastName)}
                                     type="text"
                                     className="form-field__input"
                                     placeholder="Иванов"
@@ -125,6 +129,7 @@ export function RegisterPage() {
                             </label>
                             <input
                                 id="email"
+                                aria-invalid={Boolean(fieldErrors.email)}
                                 type="email"
                                 className="form-field__input"
                                 placeholder="example@gmail.com"
@@ -144,6 +149,7 @@ export function RegisterPage() {
                             </label>
                             <input
                                 id="password"
+                                aria-invalid={Boolean(fieldErrors.password)}
                                 type="password"
                                 className="form-field__input"
                                 placeholder="Введите пароль"
@@ -166,6 +172,7 @@ export function RegisterPage() {
                             </label>
                             <input
                                 id="confirmPassword"
+                                aria-invalid={Boolean(fieldErrors.confirmPassword)}
                                 type="password"
                                 className="form-field__input"
                                 placeholder="Повторите пароль"
@@ -183,7 +190,7 @@ export function RegisterPage() {
 
                         {error && <p className="register-form__error">{error}</p>}
 
-                        <button type="submit" className="btn btn--primary register-form__submit" disabled={isSubmitting}>
+                        <button type="submit" className="btn btn--primary register-form__submit" disabled={!canSubmit}>
                             {isSubmitting ? 'Регистрируем…' : 'Зарегистрироваться'}
                         </button>
                     </form>

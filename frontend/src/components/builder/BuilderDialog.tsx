@@ -83,6 +83,7 @@ export function CreateItemDialog({
     const [rows, setRows] = useState<number | undefined>(500);
     const [type, setType] = useState(kind === 'field' && !table?.fields.length ? 'int' : 'string');
     const [error, setError] = useState('');
+    const canSubmit = name.trim() !== '' && (kind === 'table' ? rows !== undefined : type !== '');
     const title =
         kind === 'table' ? 'Создать таблицу' : kind === 'field' ? 'Добавить поле' : 'Создать тип';
     return (
@@ -94,6 +95,7 @@ export function CreateItemDialog({
                 className="builder-dialog__body"
                 onSubmit={event => {
                     event.preventDefault();
+                    if (!canSubmit) return;
                     if (!validName(name)) {
                         setError('Используйте латинские буквы, цифры и _. Начните с буквы или _.');
                         return;
@@ -172,6 +174,7 @@ export function CreateItemDialog({
                     <button
                         type="submit"
                         className="builder-button builder-button--primary"
+                        disabled={!canSubmit}
                     >
                         Добавить
                     </button>

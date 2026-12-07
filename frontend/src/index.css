@@ -18,7 +18,6 @@
 
     /* Кнопки / акценты */
     --color-primary: #6b6b6b;
-    --color-primary-hover: #1a1d1f;
     --color-accent: #4073FF;
     --color-account: #E6EFFF;
     --color-background-icon: #EFF3FF;
@@ -27,7 +26,18 @@
 
     /* Состояния / ховеры */
     --color-surface-hover: #e8eef5;
-    --color-accent-hover: #3260d6;
+    --color-accent-hover: #81a8fd;
+    --color-accent-pressed: #044aea;
+    --color-control-hover: #e6efff;
+    --color-control-pressed: #dee3eb;
+    --color-control-disabled: #d0d5dc;
+    --color-control-outline: #81a8fd;
+    --color-tab: #efefef;
+    --color-invalid: #ff3939;
+    --color-delete-hover: #ffdada;
+    --color-validation-success: #43bd64;
+    --color-validation-warning: #e5a149;
+    --color-transparent: transparent;
     --color-error: #d33;
 
     /* Статусы */
@@ -37,6 +47,72 @@
     --color-warning-text: #6C6727;
     --color-danger-bg: #FFC3C3;
     --color-danger-text: #782828;
+
+    /* Цвета конструктора */
+    --builder-border: #e4e7eb;
+    --builder-muted: #78818d;
+    --builder-blue: var(--color-accent);
+    --builder-selected: var(--color-control-hover);
+    --builder-text: #272b30;
+    --builder-placeholder: #9299a3;
+    --builder-readonly: #fafbfc;
+    --builder-count: #ededee;
+    --builder-title-action: #727880;
+    --builder-canvas: #f3f8fe;
+    --builder-editor: #282828;
+    --builder-editor-text: #f0f0f0;
+    --builder-save-state: #858b95;
+    --builder-menu-shadow: rgb(32 53 88 / 13%);
+    --builder-tool-divider: #eef0f2;
+    --builder-scrollbar: #cdd9e9;
+    --builder-link-hint-border: #c9d9ff;
+    --builder-link-hint-shadow: #dce7f3;
+    --builder-key-border: #dae6f8;
+    --builder-key-text: #6686c4;
+    --builder-key-bg: #eaf2fe;
+    --builder-canvas-meta: #8a99ab;
+    --builder-table-border: #dfe3e9;
+    --builder-table-shadow: rgb(40 55 78 / 6%);
+    --builder-table-selected-border: #bfd0ef;
+    --builder-table-selected-outline: rgb(68 115 255 / 7%);
+    --builder-table-selected-shadow: rgb(40 55 78 / 4%);
+    --builder-table-rows: #71757b;
+    --builder-table-row-divider: #e8ebef;
+    --builder-table-row-hover: #f3f6fc;
+    --builder-table-field-text: #5b616a;
+    --builder-table-field-tag: #eeeeef;
+    --builder-table-add: #8993a2;
+    --builder-table-add-border: #e5e8ed;
+    --builder-table-add-hover: #f8faff;
+    --builder-connection: #669cff;
+    --builder-connection-label-bg: #f5f9ff;
+    --builder-connection-label-text: #4a6083;
+    --builder-connection-active: #366ef6;
+    --builder-inspector-meta: #737981;
+    --builder-select-icon: #7d838c;
+    --builder-danger: #d74343;
+    --builder-danger-hover: #bc3030;
+    --builder-inline-link: #416fde;
+    --builder-generator-link: #315fc7;
+    --builder-generator-params-bg: #f4f7fc;
+    --builder-generator-meta: #7e8899;
+    --builder-generator-selected: #eaf1ff;
+    --builder-panel-muted: #656c76;
+    --builder-panel-title: #363c45;
+    --builder-panel-control-bg: #f5f7fb;
+    --builder-rule-icon: #8793a5;
+    --builder-rule-action: #8a919b;
+    --builder-diagnostic-hover: #f6f8fc;
+    --builder-dialog-border: #e0e5ed;
+    --builder-dialog-shadow: rgb(39 68 111 / 12%);
+    --builder-dialog-backdrop: rgb(223 233 247 / 27%);
+    --builder-dialog-action: #77849c;
+    --builder-dialog-error: #c33;
+    --builder-toast-border: #cbd9f3;
+    --builder-toast-shadow: rgb(26 54 98 / 16%);
+    --builder-toast-error-border: #edb2b2;
+    --builder-toast-error-text: #ab3535;
+    --builder-toast-meta: #7d8795;
 
     font-family: 'Lato', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 
     'Helvetica Neue', Arial, sans-serif;
@@ -123,7 +199,11 @@ a {
 }
 
 .form-field__input:focus {
-    border-color: var(--color-primary);
+    border-color: var(--color-accent);
+}
+
+.form-field__input[aria-invalid='true'] {
+    border-color: var(--color-invalid);
 }
 
 .form-field__input::placeholder {
@@ -160,13 +240,41 @@ a {
     margin-bottom: 8px;
 }
 
-.btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
-
 .form-field__input:disabled {
     opacity: 0.7;
     cursor: not-allowed;
     background: var(--color-surface-hover);
+}
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+    .form-select,
+    .form-select::picker(select) {
+        appearance: base-select;
+    }
+
+    .form-select::picker(select) {
+        margin-top: 4px;
+        padding: 5px;
+        border: 1px solid var(--color-border);
+        border-radius: 6px;
+        background: var(--color-surface);
+        color: var(--color-text);
+    }
+
+    .form-select option {
+        padding: 5px 8px;
+        border-radius: 4px;
+    }
+
+    .form-select option:is(:checked, :hover, :focus-visible) {
+        background: var(--color-control-hover);
+    }
+
+    .form-select option::checkmark {
+        display: none;
+    }
+
+    .form-select:open::picker-icon {
+        rotate: 180deg;
+    }
 }

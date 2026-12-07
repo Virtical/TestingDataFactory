@@ -279,6 +279,8 @@ function BuilderEditor({
             : undefined;
     const activeSelection: Selection =
         selection.kind === 'generation' ||
+        selection.kind === 'spec_version' ||
+        selection.kind === 'locale' ||
         selectedType ||
         (selectedTable &&
             (selection.kind === 'table' ||

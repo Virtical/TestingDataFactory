@@ -37,22 +37,44 @@
 }
 
 .btn--outline {
-    background: transparent;
+    background: var(--color-surface);
     color: var(--color-text);
     border: 3px solid var(--color-border);
 }
 
-.btn--outline:hover {
-    background: var(--color-surface-hover);
+.btn--outline:hover:not(:disabled) {
+    background: var(--color-control-hover);
+    border-color: var(--color-control-hover);
+}
+
+.btn--outline:active:not(:disabled) {
+    background: var(--color-control-pressed);
+    border-color: var(--color-control-pressed);
 }
 
 .btn--primary {
-    background: var(--color-primary);
+    background: var(--color-accent);
     color: var(--color-text-inverse);
 }
 
-.btn--primary:hover {
-    background: var(--color-primary-hover);
+.btn--primary:hover:not(:disabled) {
+    background: var(--color-accent-hover);
+}
+
+.btn--primary:active:not(:disabled) {
+    background: var(--color-accent-pressed);
+}
+
+.btn:disabled {
+    background: var(--color-control-disabled);
+    border-color: var(--color-control-disabled);
+    color: var(--color-text-inverse);
+    cursor: not-allowed;
+}
+
+.btn:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
 }
 
 @media (max-width: 1024px) {
