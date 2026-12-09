@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Server, CodeSlash, ShieldCheck, Check2 } from 'react-bootstrap-icons';
 import { Sidebar } from '../components/Sidebar';
 import { useAuth } from '../context/AuthContext';
 import { generateDataset, type DatasetDownload, type DatasetFormat } from '../api/datasets';
 import { type ApiError } from '../api/request';
+import { useProject } from '../hooks/useProject';
+import { serializeSpecification } from '../lib/builderModel';
 import {
-    isRecord, isSpecificationFile, readSpecification, specificationTables, specificationTitle,
+    createSpecificationFile, isRecord, readSpecification, specificationTables, specificationTitle,
     type SpecificationFile,
 } from '../lib/specificationDocument';
 import './ProjectOverviewPage.css';
@@ -30,12 +32,16 @@ function downloadFile(blob: Blob, name: string) {
 }
 
 export function ProjectOverviewPage() {
-    const location = useLocation();
-    if (!isSpecificationFile(location.state)) return <Navigate to="/dashboard" replace />;
-    return <DatasetOverview key={location.key} file={location.state} />;
+    const { id } = useParams();
+    const { project, error } = useProject(id) ?? {};
+    if (error) return <p role="alert">{error} <Link to="/dashboard">К проектам</Link></p>;
+    if (!project) return <p role="status">Загружаем проект…</p>;
+
+    const file = createSpecificationFile(project.name, project.yamlSource ?? serializeSpecification(project.builderDocument));
+    return <DatasetOverview key={`${project.id}:${project.revision}`} projectId={project.id} file={file} />;
 }
 
-function DatasetOverview({ file }: { file: SpecificationFile }) {
+function DatasetOverview({ projectId, file }: { projectId: string; file: SpecificationFile }) {
     const { user } = useAuth();
     const navigate = useNavigate();
     const parsed = useMemo(() => readSpecification(file), [file]);
@@ -75,7 +81,7 @@ function DatasetOverview({ file }: { file: SpecificationFile }) {
         setRuns(previous => [run, ...previous]);
 
         try {
-            const result = await generateDataset(file.content, format, controller.signal);
+            const result = await generateDataset(projectId, file.content, format, controller.signal);
             if (!controller.signal.aborted)
                 setRuns(previous => previous.map(item => item.id === run.id ? { ...item, status: 'Completed', result } : item));
         } catch (err) {
@@ -119,7 +125,7 @@ function DatasetOverview({ file }: { file: SpecificationFile }) {
                                     <p className="spec-info-card__details">{details}</p>
                                 </div>
                                 <div className="spec-info-card__actions">
-                                    <button type="button" className="btn btn--outline" onClick={() => navigate('/builder', { state: file })}>
+                                    <button type="button" className="btn btn--outline" onClick={() => navigate(`/builder/${projectId}`)}>
                                         Изменить спецификацию
                                     </button>
                                     <button type="button" className="btn btn--outline" onClick={() => downloadFile(new Blob([file.content], {

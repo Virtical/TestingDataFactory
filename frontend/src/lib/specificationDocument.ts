@@ -5,6 +5,12 @@ export type SpecificationFile = {
     content: string;
 };
 
+export function createSpecificationFile(name: string, content: string): SpecificationFile {
+    // eslint-disable-next-line no-control-regex -- ASCII control characters are invalid in Windows filenames.
+    const fileName = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').trim() || 'specification';
+    return { fileName: `${fileName}.yaml`, content };
+}
+
 export function isSpecificationFile(value: unknown): value is SpecificationFile {
     return isRecord(value) && typeof value.fileName === 'string' && typeof value.content === 'string';
 }

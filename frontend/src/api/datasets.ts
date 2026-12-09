@@ -8,10 +8,10 @@ export type DatasetDownload = {
     seed: string | null;
 };
 
-export async function generateDataset(specification: string, format: DatasetFormat, signal: AbortSignal): Promise<DatasetDownload> {
+export async function generateDataset(projectId: string, specification: string, format: DatasetFormat, signal: AbortSignal): Promise<DatasetDownload> {
     const response = await requestResponse('/api/datasets/generate', {
         method: 'POST',
-        body: { specification, format },
+        body: { projectId, specification, format },
         signal,
     });
     const disposition = response.headers.get('Content-Disposition');

@@ -16,7 +16,7 @@ const UNKNOWN_ERROR: ApiError = {
 };
 
 type RequestOptions = {
-    method?: 'GET' | 'POST';
+    method?: 'GET' | 'POST' | 'PUT';
     body?: unknown;
     signal?: AbortSignal;
 };

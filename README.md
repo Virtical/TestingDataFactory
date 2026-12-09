@@ -78,7 +78,9 @@ npm run dev
 | `DatasetStorage__Endpoint` | По умолчанию `https://s3.yandexcloud.net`. |
 | `DatasetStorage__Region` | По умолчанию `ru-central1`. |
 
-Включённое хранилище сохраняет CSV, ZIP или JSON перед выдачей файла через `POST /api/datasets/generate`. Ответ содержит `X-Dataset-Id`. В PostgreSQL хранится метаинформация, а файл доступен владельцу через `GET /api/datasets/{id}/download`. Список последних файлов возвращает `GET /api/datasets?offset=0&limit=50`. Для таблицы метаданных нужна миграция `AddDatasetArtifacts`. В Development она применяется при запуске API.
+`POST /api/datasets/generate` принимает `projectId` в теле запроса. Включённое хранилище сохраняет CSV, ZIP или JSON перед выдачей файла и возвращает `X-Dataset-Id`. PostgreSQL хранит метаданные с `ProjectId`, а владелец может скачать файл через `GET /api/datasets/{id}/download`. `GET /api/datasets?projectId=<uuid>` возвращает все сохранённые файлы проекта, начиная с новых.
+
+Миграция `AddDatasetProject` удаляет старые записи метаданных, для которых проект неизвестен. В Development API применяет миграции при запуске.
 
 ## Локальные адреса
 

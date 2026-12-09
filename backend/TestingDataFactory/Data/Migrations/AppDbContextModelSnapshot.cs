@@ -220,6 +220,9 @@ namespace TestingDataFactory.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Seed")
                         .HasColumnType("integer");
 
@@ -236,7 +239,7 @@ namespace TestingDataFactory.Data.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.HasIndex("UserId", "CreatedAt", "Id")
+                    b.HasIndex("ProjectId", "CreatedAt", "Id")
                         .IsDescending(false, true, false)
                         .HasFilter("\"StoredAt\" IS NOT NULL");
 
@@ -373,6 +376,12 @@ namespace TestingDataFactory.Data.Migrations
 
             modelBuilder.Entity("TestingDataFactory.Datasets.DatasetArtifact", b =>
                 {
+                    b.HasOne("TestingDataFactory.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("TestingDataFactory.Users.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")

@@ -24,6 +24,9 @@ public sealed class ProjectService(AppDbContext db)
     public Task<Project?> FindAsync(Guid userId, Guid id, CancellationToken cancellationToken) =>
         ForUser(userId).AsNoTracking().SingleOrDefaultAsync(project => project.Id == id, cancellationToken);
 
+    public Task<bool> ExistsAsync(Guid userId, Guid id, CancellationToken cancellationToken) =>
+        ForUser(userId).AnyAsync(project => project.Id == id, cancellationToken);
+
     public async Task<Project?> UpdateAsync(
         Guid userId,
         Guid id,

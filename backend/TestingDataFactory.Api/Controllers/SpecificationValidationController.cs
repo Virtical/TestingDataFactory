@@ -27,6 +27,6 @@ public sealed class SpecificationValidationController : ControllerBase
 
     /// <summary>Проверяет совместимость спецификации с генератором датасетов без создания строк.</summary>
     [HttpPost("validate-generation")]
-    public SpecificationValidationResponse ValidateGeneration([FromBody] GenerateDatasetRequest request) =>
+    public SpecificationValidationResponse ValidateGeneration([FromBody] ValidateDatasetGenerationRequest request) =>
         new(PreparedDataset.Prepare(request.Specification, request.Format).Diagnostics);
 }

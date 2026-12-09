@@ -19,7 +19,7 @@ function App() {
                     </Route>
                     <Route element={<ProtectedRoute />}>
                         <Route path="/dashboard" element={<HomePage />} />
-                        <Route path="/builder" element={<BuilderPage />} />
+                        <Route path="/builder/:id?" element={<BuilderPage />} />
                         <Route path="/project/:id" element={<ProjectOverviewPage />} />
                     </Route>
                     <Route element={<GuestRoute />}>

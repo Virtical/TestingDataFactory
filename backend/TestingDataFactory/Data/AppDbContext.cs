@@ -56,10 +56,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<DatasetArtifact>(artifact =>
         {
             artifact.Property(a => a.Id).ValueGeneratedNever();
-            artifact.HasIndex(a => new { a.UserId, a.CreatedAt, a.Id })
+            artifact.HasIndex(a => new { a.ProjectId, a.CreatedAt, a.Id })
                 .IsDescending(false, true, false)
                 .HasFilter("\"StoredAt\" IS NOT NULL");
             artifact.HasIndex(a => a.UserId);
+            artifact.HasOne<Project>()
+                .WithMany()
+                .HasForeignKey(a => a.ProjectId)
+                .OnDelete(DeleteBehavior.Restrict);
             artifact.HasOne<User>()
                 .WithMany()
                 .HasForeignKey(a => a.UserId)

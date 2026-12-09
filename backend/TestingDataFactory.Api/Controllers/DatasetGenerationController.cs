@@ -7,13 +7,15 @@ using TestingDataFactory.Api.Controllers.Request;
 using TestingDataFactory.Api.Controllers.Response;
 using TestingDataFactory.Api.Datasets;
 using TestingDataFactory.Core.Specifications.Diagnostics;
+using TestingDataFactory.Projects;
 
 namespace TestingDataFactory.Api.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("api/datasets")]
-public sealed class DatasetGenerationController(DatasetArchive archive, DatasetObjectStorage storage) : ControllerBase
+public sealed class DatasetGenerationController(
+    DatasetArchive archive, DatasetObjectStorage storage, ProjectService projects) : ControllerBase
 {
     private const int MaxFileBytes = 20 * 1024 * 1024;
 
@@ -23,9 +25,14 @@ public sealed class DatasetGenerationController(DatasetArchive archive, DatasetO
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Generate([FromBody] GenerateDatasetRequest request, CancellationToken token)
     {
+        var userId = User.GetRequiredUserId();
+        if (!await projects.ExistsAsync(userId, request.ProjectId, token))
+            return ProjectNotFound();
+
         var prepared = PreparedDataset.Prepare(request.Specification, request.Format);
         if (prepared.Generation is not { } generated || prepared.Format is not { } format)
             return InvalidSpecification(prepared.Diagnostics);
@@ -58,14 +65,13 @@ public sealed class DatasetGenerationController(DatasetArchive archive, DatasetO
         var seed = generated.Seed!.Value;
         if (storage.Enabled)
         {
-            var userId = User.GetRequiredUserId();
             var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
             await using var upload = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
                 bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
 
             await file.DrainBufferAsync(upload, token);
             upload.Position = 0;
-            var id = await archive.SaveAsync(userId, format, fileName, contentType, seed, upload, token);
+            var id = await archive.SaveAsync(userId, request.ProjectId, format, fileName, contentType, seed, upload, token);
             upload.Position = 0;
 
             WriteDownloadHeaders(contentType, fileName, upload.Length, seed);
@@ -81,20 +87,24 @@ public sealed class DatasetGenerationController(DatasetArchive archive, DatasetO
         return new EmptyResult();
     }
 
-    /// <summary>Возвращает сохранённые датасеты текущего пользователя, начиная с новых.</summary>
+    /// <summary>Возвращает все сохранённые датасеты проекта, начиная с новых.</summary>
     [HttpGet]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [ProducesResponseType<IReadOnlyList<DatasetArtifactResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IReadOnlyList<DatasetArtifactResponse>>> List(
-        CancellationToken token, [FromQuery] int offset = 0, [FromQuery] int limit = 50)
+        [FromQuery] Guid projectId, CancellationToken token)
     {
-        if (!ModelState.IsValid || offset < 0 || limit is < 1 or > 100)
-            return BadRequest(ErrorResponse.Create(ErrorCode.ValidationError,
-                "Укажите offset от 0 и limit от 1 до 100."));
+        if (!ModelState.IsValid || projectId == Guid.Empty)
+            return BadRequest(ErrorResponse.Create(ErrorCode.ValidationError, "Укажите корректный ID проекта."));
 
-        return Ok(await archive.ListAsync(User.GetRequiredUserId(), offset, limit, token));
+        var userId = User.GetRequiredUserId();
+        if (!await projects.ExistsAsync(userId, projectId, token))
+            return ProjectNotFound();
+
+        return Ok(await archive.ListAsync(userId, projectId, token));
     }
 
     /// <summary>Скачивает сохранённый файл датасета. Доступен только владельцу.</summary>
@@ -130,6 +140,9 @@ public sealed class DatasetGenerationController(DatasetArchive archive, DatasetO
 
     private NotFoundObjectResult DatasetNotFound() =>
         NotFound(ErrorResponse.Create(ErrorCode.DatasetNotFound, "Датасет не найден"));
+
+    private NotFoundObjectResult ProjectNotFound() =>
+        NotFound(ErrorResponse.Create(ErrorCode.ProjectNotFound, "Проект не найден"));
 
     private BadRequestObjectResult InvalidSpecification(IReadOnlyList<SpecificationDiagnostic> diagnostics)
     {

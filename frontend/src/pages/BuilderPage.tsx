@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { stringify } from 'yaml';
 import { validateDatasetSpecification, validateSpecification, type SpecificationValidation } from '../api/specifications';
 import { type ApiError } from '../api/request';
+import { createProject, updateProject, type SavedProject } from '../api/projects';
 import {
     ArrowLeft,
     ArrowReturnLeft,
@@ -13,6 +14,7 @@ import {
     FileEarmarkCode,
 } from 'react-bootstrap-icons';
 import { useAuth } from '../context/AuthContext';
+import { useProject } from '../hooks/useProject';
 import { BuilderSidebar } from '../components/builder/BuilderSidebar';
 import { BuilderCanvas } from '../components/builder/BuilderCanvas';
 import { BuilderInspector } from '../components/builder/BuilderInspector';
@@ -21,6 +23,7 @@ import { BuilderDialog, CreateItemDialog } from '../components/builder/BuilderDi
 import { BuilderYamlEditor } from '../components/builder/BuilderYamlEditor';
 import { readBuilderYaml } from '../lib/builderYaml';
 import {
+    createSpecificationFile,
     isSpecificationFile,
     readSpecification,
     specificationTitle,
@@ -84,7 +87,7 @@ type ValidationState = {
     error?: string;
 };
 
-function initialBuilderState(storageKey: string, file: SpecificationFile | null) {
+function initialBuilderState(storageKey: string, file: SpecificationFile | null, project?: SavedProject) {
     if (file) {
         const parsed = readSpecification(file);
         const base = {
@@ -100,25 +103,40 @@ function initialBuilderState(storageKey: string, file: SpecificationFile | null)
         return {
             doc: imported.document ?? base,
             yamlContent: imported.error ? content : null,
+            view: imported.error ? 'yaml' as const : 'builder' as const,
             error: imported.error,
         };
     }
 
-    let doc = emptyDocument();
-    let yamlContent: string | null = null;
+    const fallback = {
+        doc: project?.builderDocument ?? emptyDocument(),
+        yamlContent: project?.yamlSource ?? null,
+        view: project?.editorView ?? 'builder',
+        error: null,
+    };
     try {
-        doc = readDraft(localStorage.getItem(storageKey)) ?? doc;
-        yamlContent = localStorage.getItem(`${storageKey}:yaml`);
+        const draft = readDraft(localStorage.getItem(storageKey));
+        const yamlContent = localStorage.getItem(`${storageKey}:yaml`);
+        if (draft || yamlContent !== null) {
+            return {
+                doc: draft ?? fallback.doc,
+                yamlContent,
+                view: yamlContent === null ? 'builder' as const : 'yaml' as const,
+                error: null,
+            };
+        }
     } catch {
         // Saving reports unavailable browser storage.
     }
-    return { doc, yamlContent, error: null };
+    return fallback;
 }
 
 export function BuilderPage() {
     const { user } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
+    const { id } = useParams();
+    const { project, error } = useProject(id) ?? {};
     const [file] = useState(() => (isSpecificationFile(location.state) ? location.state : null));
 
     useEffect(() => {
@@ -131,11 +149,17 @@ export function BuilderPage() {
         );
     }, [location, navigate]);
 
+    if (error) return <p role="alert">{error} <Link to="/dashboard">К проектам</Link></p>;
+    if (id && !project) return <p role="status">Загружаем проект…</p>;
+
+    const draftKey = `dataforge:builder:v1:${user?.email ?? 'local'}`;
+    const storageKey = project ? `${draftKey}:${project.id}:${project.revision}` : draftKey;
     return (
         <BuilderEditor
-            key={user?.email}
-            storageKey={`dataforge:builder:v1:${user?.email ?? 'local'}`}
-            file={file}
+            key={storageKey}
+            storageKey={storageKey}
+            file={project ? null : file}
+            project={project}
         />
     );
 }
@@ -143,12 +167,14 @@ export function BuilderPage() {
 function BuilderEditor({
     storageKey,
     file: importedFile,
+    project,
 }: {
     storageKey: string;
     file: SpecificationFile | null;
+    project?: SavedProject;
 }) {
     const navigate = useNavigate();
-    const [initial] = useState(() => initialBuilderState(storageKey, importedFile));
+    const [initial] = useState(() => initialBuilderState(storageKey, importedFile, project));
     const [history, dispatch] = useReducer(historyReducer, {
         past: [],
         present: initial.doc,
@@ -158,7 +184,7 @@ function BuilderEditor({
     const yamlStorageKey = `${storageKey}:yaml`;
     const [yamlContent, setYamlContent] = useState<string | null>(initial.yamlContent);
     const [yamlResetSource, setYamlResetSource] = useState(initial.yamlContent);
-    const [view, setView] = useState<'builder' | 'yaml'>(yamlContent === null ? 'builder' : 'yaml');
+    const [view, setView] = useState(initial.view);
     const serialized = useMemo(() => serializeSpecification(doc), [doc]);
     const yamlResult = useMemo(() => {
         if (initial.error && yamlContent === initial.yamlContent) {
@@ -178,9 +204,14 @@ function BuilderEditor({
     const [bottomTab, setBottomTab] = useState('Правила (CEL)');
     const [savedDocument, setSavedDocument] = useState<BuilderDocument | null>(null);
     const [saveError, setSaveError] = useState('');
+    const [projectError, setProjectError] = useState('');
+    const [isSavingProject, setIsSavingProject] = useState(false);
+    const projectRequest = useRef<AbortController | null>(null);
     const [notice, setNotice] = useState('');
     const [menuOpen, setMenuOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => () => projectRequest.current?.abort(), []);
 
     useEffect(() => {
         if (!importedFile) return;
@@ -392,13 +423,37 @@ function BuilderEditor({
         };
     }, [menuOpen]);
 
-    const file = () => ({
-        fileName: `${
-            currentDocument.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').trim() ||
-            'specification'
-        }.yaml`,
-        content: source,
-    });
+    const openGeneration = async () => {
+        if (projectRequest.current || !save()) return;
+
+        const controller = new AbortController();
+        projectRequest.current = controller;
+        setIsSavingProject(true);
+        setProjectError('');
+        const snapshot = {
+            name: currentDocument.name,
+            builderDocument: currentDocument,
+            yamlSource: view === 'yaml' ? source : null,
+            editorView: view,
+        };
+
+        try {
+            const saved = project
+                ? await updateProject(project, snapshot, controller.signal)
+                : await createProject(snapshot, controller.signal);
+            if (!controller.signal.aborted) navigate(`/project/${saved.id}`, { replace: true });
+        } catch (err) {
+            if (!controller.signal.aborted) {
+                const error = err as ApiError;
+                setProjectError(error.fields?.name ?? error.message);
+            }
+        } finally {
+            projectRequest.current = null;
+            if (!controller.signal.aborted) setIsSavingProject(false);
+        }
+    };
+
+    const file = () => createSpecificationFile(currentDocument.name, source);
     const download = async (format: 'yaml' | 'json') => {
         if (serializationError) {
             setBottomTab('Диагностика');
@@ -707,16 +762,15 @@ function BuilderEditor({
                                 Открыть YAML
                             </button>
                             <button
-                                disabled={!canGenerate}
+                                disabled={!canGenerate || isSavingProject}
                                 title={validationStatus}
-                                onClick={() => {
-                                    if (save()) navigate('/project/builder', { state: file() });
-                                }}
+                                onClick={() => void openGeneration()}
                             >
                                 <Check2 size={16} />
-                                Спецификация готова
+                                {isSavingProject ? 'Сохраняем проект…' : 'Спецификация готова'}
                             </button>
                             <p role="status">{validationStatus}</p>
+                            {projectError && <p role="alert">{projectError}</p>}
                             <p>
                                 {view === 'yaml'
                                     ? 'Чтобы применить YAML, нажмите «Сохранить».'

@@ -9,6 +9,7 @@ public sealed class DatasetArchive(AppDbContext db, DatasetObjectStorage storage
 {
     internal async Task<Guid> SaveAsync(
         Guid userId,
+        Guid projectId,
         string format,
         string fileName,
         string contentType,
@@ -16,7 +17,7 @@ public sealed class DatasetArchive(AppDbContext db, DatasetObjectStorage storage
         Stream file,
         CancellationToken token)
     {
-        var artifact = new DatasetArtifact(userId, storage.Bucket, format, fileName, contentType, file.Length, seed);
+        var artifact = new DatasetArtifact(userId, projectId, storage.Bucket, format, fileName, contentType, file.Length, seed);
         db.DatasetArtifacts.Add(artifact);
         await db.SaveChangesAsync(token);
 
@@ -29,13 +30,12 @@ public sealed class DatasetArchive(AppDbContext db, DatasetObjectStorage storage
     }
 
     internal async Task<IReadOnlyList<DatasetArtifactResponse>> ListAsync(
-        Guid userId, int offset, int limit, CancellationToken token) =>
+        Guid userId, Guid projectId, CancellationToken token) =>
         await StoredBy(userId)
+            .Where(artifact => artifact.ProjectId == projectId)
             .OrderByDescending(artifact => artifact.CreatedAt)
             .ThenBy(artifact => artifact.Id)
-            .Skip(offset)
-            .Take(limit)
-            .Select(artifact => new DatasetArtifactResponse(artifact.Id, artifact.CreatedAt, artifact.Format,
+            .Select(artifact => new DatasetArtifactResponse(artifact.Id, artifact.ProjectId, artifact.CreatedAt, artifact.Format,
                 artifact.FileName, artifact.ContentType, artifact.SizeBytes, artifact.Seed))
             .ToListAsync(token);
 
