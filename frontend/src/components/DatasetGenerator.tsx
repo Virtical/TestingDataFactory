@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { CodeSlash, DatabaseFill, ShieldCheck } from 'react-bootstrap-icons';
+import { ChevronDown, CodeSlash, DatabaseFill, ShieldCheck } from 'react-bootstrap-icons';
 import {
     downloadDataset, generateDataset, listProjectDatasets, type DatasetArtifact, type DatasetFormat,
 } from '../api/datasets';
@@ -22,15 +22,16 @@ function formatRunDate(value: string) {
 }
 
 export function DatasetGenerator({
-    projectId, specification, sourceError,
+    projectId, specification, initialFormat, sourceError,
 }: {
     projectId: string;
     specification: string;
+    initialFormat: DatasetFormat | null;
     sourceError?: string | null;
 }) {
     const actionsId = useId();
     const runsId = useId();
-    const [format, setFormat] = useState<DatasetFormat | null>(null);
+    const [format, setFormat] = useState(initialFormat);
     const [isGenerating, setIsGenerating] = useState(false);
     const [generationError, setGenerationError] = useState<ApiError | null>(null);
     const [artifacts, setArtifacts] = useState<DatasetArtifact[]>([]);
@@ -107,8 +108,8 @@ export function DatasetGenerator({
         <>
             <section className="specification-actions" aria-labelledby={actionsId}>
                 <h2 className="section-title" id={actionsId}>Что сделать по спецификации</h2>
-                <div className="action-cards">
-                    <div className="action-card action-card--data">
+                <div className="specification-actions__grid">
+                    <div className="action-card action-card--generate">
                         <button
                             type="button"
                             className="action-card__trigger"
@@ -121,9 +122,9 @@ export function DatasetGenerator({
                                 description="Датасет по всем таблицам спецификации"
                             />
                         </button>
-                        <div className="action-card__format">
+                        <span className="action-card__format-picker">
                             <select
-                                className="form-select"
+                                className="action-card__format form-select"
                                 aria-label="Формат датасета"
                                 disabled={isGenerating || Boolean(sourceError)}
                                 value={format ?? ''}
@@ -132,11 +133,12 @@ export function DatasetGenerator({
                                     setFormat(value === 'csv' || value === 'json' ? value : null);
                                 }}
                             >
-                                <option value="">Из спецификации</option>
+                                {initialFormat === null && <option value="">Из спецификации</option>}
                                 <option value="json">JSON</option>
                                 <option value="csv">CSV</option>
                             </select>
-                        </div>
+                            <ChevronDown size={12} aria-hidden="true" />
+                        </span>
                     </div>
                     <div className="action-card">
                         <ActionCardHeading
@@ -144,7 +146,7 @@ export function DatasetGenerator({
                             title="Сгенерировать SQL-скрипт"
                             description="Скрипт для заполнения базы данных"
                         />
-                        <span className="action-card__formats">Пока недоступно</span>
+                        <span className="action-card__formats">PostgreSQL · MySQL · SQLite</span>
                     </div>
                     <div className="action-card">
                         <ActionCardHeading
@@ -152,7 +154,7 @@ export function DatasetGenerator({
                             title="Проверить данные"
                             description="Сверим готовые данные со спецификацией"
                         />
-                        <span className="action-card__formats">Пока недоступно</span>
+                        <span className="action-card__formats">.csv · .json · .db</span>
                     </div>
                 </div>
             </section>
@@ -179,7 +181,7 @@ export function DatasetGenerator({
                 )}
                 {downloadError && <p className="spec-info-card__details" role="alert">{downloadError}</p>}
                 <div className="runs-table-scroll" tabIndex={0} aria-label="Таблица запусков">
-                    <table className="runs-table">
+                    <table className="runs-table generation-runs">
                         <thead>
                             <tr>
                                 <th scope="col">Когда</th>
@@ -236,7 +238,7 @@ function RunRow({ artifact, downloading, onDownload }: {
             <td>Данные</td>
             <td>{artifact.format.toUpperCase()} · seed {artifact.seed}</td>
             <td><span className="badge badge--success">Готово</span></td>
-            <td className="text-right">
+            <td><div className="dataset-file-actions">
                 <button
                     type="button"
                     className="link"
@@ -247,7 +249,7 @@ function RunRow({ artifact, downloading, onDownload }: {
                 >
                     {downloading === artifact.id ? 'Скачиваем…' : 'Скачать'}
                 </button>
-            </td>
+            </div></td>
         </tr>
     );
 }

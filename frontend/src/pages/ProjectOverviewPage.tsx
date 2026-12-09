@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { SpecificationOverviewCard } from '../components/SpecificationOverviewCard';
 import { Link } from 'react-router-dom';
 import { DatasetGenerator } from '../components/DatasetGenerator';
 import { useAuth } from '../context/AuthContext';
@@ -6,73 +6,53 @@ import type { SavedProject } from '../api/projects';
 import { serializeSpecification } from '../lib/builderModel';
 import { downloadFile } from '../lib/downloadFile';
 import {
-    createSpecificationFile, isRecord, readSpecification, specificationTables, specificationTitle,
-    type SpecificationFile,
+    createSpecificationFile, isRecord, readSpecification, specificationTables,
 } from '../lib/specificationDocument';
 import './ProjectOverviewPage.css';
 
 export function ProjectOverviewPage({ project }: { project: SavedProject }) {
-    const file = createSpecificationFile(project.name, project.yamlSource ?? serializeSpecification(project.builderDocument));
-    return <DatasetOverview key={`${project.id}:${project.revision}`} projectId={project.id} file={file} />;
-}
-
-function DatasetOverview({ projectId, file }: { projectId: string; file: SpecificationFile }) {
     const { user } = useAuth();
-    const parsed = useMemo(() => readSpecification(file), [file]);
-    const data = parsed.data;
-    const tables = specificationTables(data);
-    const generation = isRecord(data?.generation) ? data.generation : {};
-    const seed = generation.seed ?? data?.seed;
-    const declaredVersion = data?.spec_version ?? data?.version;
-    const version = typeof declaredVersion === 'number' || typeof declaredVersion === 'string' ? String(declaredVersion) : '1';
-    const details = [
-        'Таблиц: ' + tables.length,
-        'полей: ' + tables.reduce((count, table) => count + table.fields.length, 0),
-        ...(typeof seed === 'number' ? ['seed ' + seed] : []),
-        ...(typeof data?.locale === 'string' ? ['локаль ' + data.locale] : []),
-    ].join(' · ');
+    const doc = project.builderDocument;
+    const specification = project.yamlSource ?? serializeSpecification(doc);
+    const file = createSpecificationFile(project.name, specification);
+    const { data, error, format } = readSpecification(file);
+    const generation = isRecord(data?.generation) ? data.generation : null;
+    const output = isRecord(generation?.output) ? generation.output : null;
+    const isSql = output ? Object.hasOwn(output, 'sql') : !data && doc.output !== 'csv' && doc.output !== 'json';
+    const sourceVersion = data?.spec_version ?? data?.version;
+    const version = typeof sourceVersion === 'string' || typeof sourceVersion === 'number' ? String(sourceVersion) : doc.version;
+    const tables = project.yamlSource !== null && data ? specificationTables(data) : doc.tables;
+    const seed = data ? generation?.seed ?? data.seed : doc.seed;
+    const locale = data ? data.locale : doc.locale;
 
     return (
         <div className="layout__main layout--dataset">
             <header className="topbar">
-                <h1 className="topbar__title saved-project__title">{specificationTitle(file, data)}</h1>
+                <h1 className="topbar__title saved-project__title">{project.name}</h1>
                 <div className="topbar__right">
-                    <div className="topbar__avatar">{user?.firstName[0] ?? 'A'}</div>
+                    <div className="topbar__avatar">{user?.firstName[0] ?? ''}</div>
                 </div>
             </header>
 
-            <main className="layout__content overview-content">
+            <main className="layout__content overview-content overview-content--specification">
                 <div className="overview-container">
-                    <section className="spec-info-card" aria-label="Спецификация">
-                        <div className="spec-info-card__header">
-                            <div>
-                                <h2 className="spec-info-card__title">Версия {version}</h2>
-                                <p className="spec-info-card__details">{details}</p>
-                            </div>
-                            <div className="spec-info-card__actions">
-                                <Link className="btn btn--outline" to={`/project/${projectId}/edit`}>
-                                    Изменить спецификацию
-                                </Link>
-                                <button type="button" className="btn btn--outline" onClick={() => downloadFile(new Blob([file.content], {
-                                    type: parsed.format === 'JSON' ? 'application/json' : 'application/yaml',
-                                }), file.fileName)}>
-                                    Скачать {parsed.format}
-                                </button>
-                            </div>
-                        </div>
-                        <div className="spec-info-card__tags">
-                            {tables.map(table => (
-                                <span className="tag" key={table.name}>
-                                    {table.name}{table.rows !== null ? ' · ' + table.rows + ' строк' : ''}
-                                </span>
-                            ))}
-                        </div>
-                    </section>
+                    <SpecificationOverviewCard version={version} seed={seed} locale={locale} tables={tables}>
+                        <Link className="btn btn--outline" to={`/project/${project.id}/edit`}>
+                            Изменить спецификацию
+                        </Link>
+                        <button type="button" className="btn btn--outline" onClick={() => downloadFile(new Blob([specification], {
+                            type: format === 'JSON' ? 'application/json' : 'application/yaml',
+                        }), file.fileName)}>
+                            Скачать {format}
+                        </button>
+                    </SpecificationOverviewCard>
 
                     <DatasetGenerator
-                        projectId={projectId}
+                        key={`${project.id}:${project.revision}`}
+                        projectId={project.id}
                         specification={file.content}
-                        sourceError={parsed.error}
+                        initialFormat={isSql ? 'csv' : null}
+                        sourceError={error}
                     />
                 </div>
             </main>

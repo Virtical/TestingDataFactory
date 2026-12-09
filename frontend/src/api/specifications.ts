@@ -160,14 +160,6 @@ export type SpecificationValidation = {
     diagnostics: SpecificationDiagnostic[];
 };
 
-export function validateDatasetSpecification(specification: string, signal: AbortSignal): Promise<SpecificationValidation> {
-    return request('/api/specifications/validate-generation', {
-        method: 'POST',
-        body: { specification, format: 'csv' },
-        signal,
-    });
-}
-
 export function validateSpecification(specification: string, signal?: AbortSignal): Promise<SpecificationValidation> {
     return request('/api/specifications/validate', { method: 'POST', body: { specification }, signal });
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { stringify } from 'yaml';
-import { validateDatasetSpecification, validateSpecification, type SpecificationValidation } from '../api/specifications';
+import { validateSpecification, type SpecificationValidation } from '../api/specifications';
 import { type ApiError } from '../api/request';
 import { createProject, getProject, updateProject, type ProjectSnapshot, type SavedProject } from '../api/projects';
 import {
@@ -11,7 +11,6 @@ import {
     Check2,
     ChevronDown,
     Download,
-    FileEarmarkCode,
 } from 'react-bootstrap-icons';
 import { useAuth } from '../context/AuthContext';
 import { BuilderSidebar } from '../components/builder/BuilderSidebar';
@@ -274,7 +273,7 @@ function BuilderEditor({
     if (serializationError) diagnostics.unshift({ message: serializationError, severity: 'error' });
     const validationStatus = serializationError ?? currentValidation?.error ?? (validationPending
         ? 'Проверяем спецификацию на сервере…'
-        : canGenerate ? 'Спецификация готова к генерации данных'
+        : canGenerate ? (project ? 'Спецификация прошла проверку' : 'Спецификация готова к генерации данных')
             : `Ошибок в спецификации: ${diagnostics.length}`);
     const retryValidation = () => {
         setValidation(null);
@@ -287,7 +286,7 @@ function BuilderEditor({
         const controller = new AbortController();
         const timer = window.setTimeout(async () => {
             try {
-                const result = await validateDatasetSpecification(source, controller.signal);
+                const result = await validateSpecification(source, controller.signal);
                 if (!controller.signal.aborted) setValidation({ source, result });
             } catch (err) {
                 if (!controller.signal.aborted) {
@@ -844,23 +843,19 @@ function BuilderEditor({
                                 <Download size={16} />
                                 Скачать JSON
                             </button>
-                            <button
-                                onClick={() => {
-                                    switchView('yaml');
-                                    setMenuOpen(false);
-                                }}
-                            >
-                                <FileEarmarkCode size={16} />
-                                Открыть YAML
-                            </button>
-                            <button
-                                disabled={!canGenerate || isSaving}
-                                title={validationStatus}
-                                onClick={() => void save({ openGeneration: true })}
-                            >
-                                <Check2 size={16} />
-                                {isSaving ? 'Сохраняем проект…' : 'Спецификация готова'}
-                            </button>
+                            {!project && (
+                                <button
+                                    disabled={!canGenerate || isSaving}
+                                    title={validationStatus}
+                                    onClick={() => {
+                                        setMenuOpen(false);
+                                        void save({ openGeneration: true });
+                                    }}
+                                >
+                                    <Check2 size={16} />
+                                    Сохранить и перейти к генерации
+                                </button>
+                            )}
                             <p role="status">{validationStatus}</p>
                             <p>
                                 {view === 'yaml'

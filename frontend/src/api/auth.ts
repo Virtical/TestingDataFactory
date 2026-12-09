@@ -28,8 +28,8 @@ export function login(payload: LoginPayload): Promise<{ user: User }> {
     return request('/api/auth/login', { method: 'POST', body: payload });
 }
 
-export function me(): Promise<{ user: User }> {
-    return request('/api/auth/me', { method: 'GET' });
+export function me(signal?: AbortSignal): Promise<{ user: User }> {
+    return request('/api/auth/me', { signal });
 }
 
 export function logout(): Promise<void> {

@@ -261,8 +261,7 @@
 }
 
 @media (max-width: 900px) {
-    .create-spec__cards,
-    .action-cards {
+    .create-spec__cards {
         grid-template-columns: 1fr;
     }
 }

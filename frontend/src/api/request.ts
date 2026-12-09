@@ -23,6 +23,12 @@ type RequestOptions = {
 
 export async function requestResponse(url: string, options: RequestOptions = {}): Promise<Response> {
     const { method = 'GET', body, signal } = options;
+    if (method === 'GET' && signal) {
+        // Let effect cleanup cancel a read before it reaches the network.
+        await Promise.resolve();
+        signal.throwIfAborted();
+    }
+
     let res: Response;
 
     try {
@@ -34,6 +40,7 @@ export async function requestResponse(url: string, options: RequestOptions = {})
             signal,
         });
     } catch {
+        signal?.throwIfAborted();
         throw NETWORK_ERROR;
     }
 

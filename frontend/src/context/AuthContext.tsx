@@ -17,14 +17,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [status, setStatus] = useState<AuthStatus>('loading');
 
     useEffect(() => {
-        me()
+        const controller = new AbortController();
+        void me(controller.signal)
             .then((data) => {
+                if (controller.signal.aborted) return;
                 setUserState(data.user);
                 setStatus('authenticated');
             })
             .catch(() => {
-                setStatus('guest');
+                if (!controller.signal.aborted) setStatus('guest');
             });
+        return () => controller.abort();
     }, []);
 
     const setUser = (next: User | null) => {
