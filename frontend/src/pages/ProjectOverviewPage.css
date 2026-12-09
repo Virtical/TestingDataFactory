@@ -1,56 +1,3 @@
-.stepper {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-left: auto;
-    margin-right: 32px;
-}
-
-.stepper__step {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 14px;
-    color: var(--color-text-muted);
-}
-
-.stepper__circle {
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: var(--color-accent);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.stepper__step--done .stepper__circle {
-    background: var(--color-account);
-    color: var(--color-checkmark-muted);
-}
-
-.stepper__step--done .stepper__label {
-    color: var(--color-primary);
-    font-weight: 600;
-}
-
-.stepper__step--active .stepper__circle {
-    background: var(--color-accent);
-    color: var(--color-text-inverse);
-}
-.stepper__step--active .stepper__label {
-    color: var(--color-text);
-    font-weight: 600;
-}
-
-.stepper__line {
-    width: 32px;
-    height: 2px;
-    background: var(--color-border);
-}
-
 .overview-content {
     background: var(--color-bg);
 }
@@ -370,15 +317,6 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-    }
-
-    .layout--dataset .stepper {
-        margin-right: 0;
-    }
-
-    .layout--dataset .stepper__step--done,
-    .layout--dataset .stepper__line {
-        display: none;
     }
 
     .layout--dataset .overview-content {

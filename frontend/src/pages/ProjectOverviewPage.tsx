@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Check2 } from 'react-bootstrap-icons';
 import { DatasetGenerator } from '../components/DatasetGenerator';
 import { useAuth } from '../context/AuthContext';
 import type { SavedProject } from '../api/projects';
@@ -37,17 +36,6 @@ function DatasetOverview({ projectId, file }: { projectId: string; file: Specifi
         <div className="layout__main layout--dataset">
             <header className="topbar">
                 <h1 className="topbar__title saved-project__title">{specificationTitle(file, data)}</h1>
-                <div className="stepper">
-                    <div className="stepper__step stepper__step--done">
-                        <span className="stepper__circle"><Check2 size={14} strokeWidth={1} /></span>
-                        <span className="stepper__label">Спецификация</span>
-                    </div>
-                    <div className="stepper__line" />
-                    <div className="stepper__step stepper__step--active">
-                        <span className="stepper__circle">2</span>
-                        <span className="stepper__label">Данные, SQL, валидация</span>
-                    </div>
-                </div>
                 <div className="topbar__right">
                     <div className="topbar__avatar">{user?.firstName[0] ?? 'A'}</div>
                 </div>
