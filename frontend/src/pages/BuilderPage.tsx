@@ -31,6 +31,7 @@ import {
 } from '../lib/specificationDocument';
 import {
     baseType,
+    effectiveFieldType,
     emptyDocument,
     newField,
     newId,
@@ -607,13 +608,16 @@ function BuilderEditor({
             setNotice('Выберите первичный или уникальный ключ в качестве цели связи.');
             return;
         }
-        if (baseType(doc, source.type) !== baseType(doc, target.type)) {
+        const sourceType = effectiveFieldType(source);
+        if (baseType(doc, sourceType) !== baseType(doc, effectiveFieldType(target))) {
             setNotice('Для связи типы исходного и целевого полей должны совпадать.');
             return;
         }
         change(
             updateField(doc, sourceTableId, sourceFieldId, {
                 reference: newReference(targetTableId, targetFieldId),
+                generator: '',
+                type: sourceType,
             }),
             `Создана связь ${source.name} → ${target.name}`,
         );

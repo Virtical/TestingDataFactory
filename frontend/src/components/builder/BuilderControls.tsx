@@ -23,11 +23,13 @@ export function Select({
     onChange,
     children,
     label,
+    disabled,
 }: {
     value: string;
     onChange: (value: string) => void;
     children: ReactNode;
     label?: string;
+    disabled?: boolean;
 }) {
     return (
         <span className="builder-select">
@@ -35,6 +37,7 @@ export function Select({
                 value={value}
                 onChange={event => onChange(event.target.value)}
                 aria-label={label}
+                disabled={disabled}
             >
                 {children}
             </select>
