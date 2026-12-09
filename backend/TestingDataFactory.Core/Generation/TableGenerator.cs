@@ -57,9 +57,17 @@ internal static class TableGenerator
                     continue;
                 }
                 if ((field.Type == FieldType.Enum && enumValues is null) ||
-                    (field.ValueSource is not FieldValueSource.Generator && field.Type is not (FieldType.Integer or FieldType.Decimal or FieldType.Boolean or FieldType.Uuid or FieldType.Date or FieldType.DateTime or FieldType.Time or FieldType.Enum)))
+                    (field.ValueSource is not FieldValueSource.Generator && field.Type is not (FieldType.Integer or FieldType.Decimal or FieldType.Boolean or FieldType.String or FieldType.Uuid or FieldType.Date or FieldType.DateTime or FieldType.Time or FieldType.Enum)))
                 {
                     errors.Add(new("UNSUPPORTED_GENERATION_FIELD", "Тип поля или способ задания значения пока не поддерживается.", path));
+                    continue;
+                }
+                if (field is { Type: FieldType.String, ValueSource: FieldValueSource.ByType, NullRate: not 1 } &&
+                    field.MinLength > RandomStringGeneration.MaxLength)
+                {
+                    errors.Add(new("UNSUPPORTED_STRING_LENGTH",
+                        $"При генерации string минимальная длина не может превышать {RandomStringGeneration.MaxLength} символов.",
+                        path + ".min_length"));
                     continue;
                 }
                 if (field.Distribution is not (null or UniformDistribution or NormalDistribution or LogNormalDistribution))
@@ -82,6 +90,7 @@ internal static class TableGenerator
                     FieldType.Date or FieldType.DateTime or FieldType.Time => new BigInteger(TemporalGeneration.Bounds(field).Max) - TemporalGeneration.Bounds(field).Min + 1,
                     FieldType.Enum => enumValues!.Count(value => value.Weight is null or > 0),
                     FieldType.Decimal when field.Scale is null or <= 28 => DecimalLattice.Bounds(field).Max - DecimalLattice.Bounds(field).Min + 1,
+                    FieldType.String when field.ValueSource is FieldValueSource.ByType => RandomStringGeneration.Capacity(RandomStringGeneration.Bounds(field)),
                     _ => null
                 };
                 if (capacity is not null && count > capacity.Value)
@@ -170,6 +179,7 @@ internal static class TableGenerator
         private readonly LogNormalValueGenerator? lognormal;
         private readonly EnumValueGenerator? enumGenerator;
         private readonly int decimalScale;
+        private readonly (int Min, int Max) stringBounds;
         private BigInteger next;
         private bool usedTrue, usedFalse;
         private readonly byte[] uuidPrefix = new byte[8];
@@ -215,6 +225,17 @@ internal static class TableGenerator
                     step = ChooseStep(random, range);
                 }
             }
+            if (field is { Type: FieldType.String, ValueSource: FieldValueSource.ByType, NullRate: not 1 })
+            {
+                stringBounds = RandomStringGeneration.Bounds(field);
+                if (field.Unique)
+                {
+                    min = RandomStringGeneration.BlockSize(stringBounds.Min);
+                    range = RandomStringGeneration.Capacity(stringBounds);
+                    start = NextBelow(random, range);
+                    step = ChooseStep(random, range);
+                }
+            }
             if (field.Type == FieldType.Uuid) random.NextBytes(uuidPrefix);
         }
 
@@ -248,6 +269,10 @@ internal static class TableGenerator
                     if (field.Unique && next >= range) throw new InvalidOperationException($"Исчерпан диапазон уникальных значений поля '{name}'.");
                     var decimalOffset = field.Unique ? (start + next++ * step) % range : NextBelow(random, range);
                     return DecimalLattice.ToDecimal(min + decimalOffset, decimalScale);
+                case FieldType.String:
+                    if (!field.Unique) return RandomStringGeneration.Create(random, stringBounds);
+                    if (next >= range) throw new InvalidOperationException($"Исчерпан диапазон уникальных значений поля '{name}'.");
+                    return RandomStringGeneration.FromOrdinal((start + next++ * step) % range, min);
                 case FieldType.Boolean:
                     var rate = field.TrueRate ?? 0.5m;
                     var value = (decimal)random.NextDouble() < rate;
