@@ -1,7 +1,9 @@
 import {
+    effectiveFieldType,
     newField,
     newId,
     newReference,
+    normalizeFieldGenerator,
     type BuilderDocument,
     type BuilderField,
     type BuilderRule,
@@ -90,7 +92,7 @@ function readField(name: string, value: unknown, previous?: BuilderField): Build
     const sourceType = text(data.type, 'string');
     const temporal = ['date', 'datetime', 'time'].includes(sourceType);
 
-    return {
+    return normalizeFieldGenerator({
         ...newField(name),
         id: previous?.id ?? newId(),
         type: sourceType === 'integer' ? 'int' : sourceType,
@@ -105,7 +107,7 @@ function readField(name: string, value: unknown, previous?: BuilderField): Build
         temporalMax: temporal && data.max !== undefined ? text(data.max) : undefined,
         precision: number(data.precision, previous?.precision ?? 12) ?? 12,
         scale: number(data.scale, 2) ?? 2,
-        generator: text(data.generator),
+        generator: data.ref === undefined ? text(data.generator) : '',
         locale: text(data.locale),
         derived: data.derived !== undefined,
         expression: text(data.derived),
@@ -114,7 +116,7 @@ function readField(name: string, value: unknown, previous?: BuilderField): Build
             : 'normal',
         mean: number(normal.mean, 0) ?? 0,
         std: number(normal.std, 1) ?? 1,
-    };
+    });
 }
 
 function readType(name: string, value: unknown, previous?: BuilderType): BuilderType {
@@ -236,7 +238,7 @@ export function readBuilderYaml(
                 const integrity = object(value.integrity ?? {}, 'integrity');
                 knownProperties(range, ['min', 'max'], 'per_parent');
                 knownProperties(integrity, ['foreign_key', 'on_delete'], 'integrity');
-                if (value.type === undefined) field.type = targetField.type;
+                if (value.type === undefined) field.type = effectiveFieldType(targetField);
                 field.reference = {
                     ...newReference(targetTable.id, targetField.id),
                     cardinality: choice(value.relationship, ['N:1', '1:1'], 'N:1'),

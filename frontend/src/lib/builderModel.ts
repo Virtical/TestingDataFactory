@@ -11,17 +11,23 @@ export const FIELD_TYPES = [
     'uuid',
 ] as const;
 export const LOCALES = ['ru_RU', 'en_US', 'de_DE'] as const;
-export const GENERATORS = [
-    '',
-    'internet.email',
-    'person.fullName',
-    'person.firstName',
-    'person.lastName',
-    'phone.number',
-    'address.city',
-    'commerce.productName',
-    'random.uuid',
-] as const;
+export const GENERATOR_EXAMPLES: Readonly<Partial<Record<string, string>>> = {
+    'person.full_name': 'Иван Петров',
+    'person.first_name': 'Иван',
+    'person.last_name': 'Петров',
+    'internet.email': 'ivan.petrov@example.ru',
+    'internet.username': 'ivan.petrov',
+    phone: '+7 900 123-45-67',
+    'address.city': 'Екатеринбург',
+    'finance.card_number': '4111 1111 1111 1111',
+};
+
+const legacyGeneratorNames = new Map([
+    ['person.fullName', 'person.full_name'],
+    ['person.firstName', 'person.first_name'],
+    ['person.lastName', 'person.last_name'],
+    ['phone.number', 'phone'],
+]);
 
 export type Reference = {
     tableId: string;
@@ -212,8 +218,30 @@ export function removeTable(doc: BuilderDocument, tableId: string): BuilderDocum
         rules: doc.rules.filter(rule => rule.tableId !== tableId),
     };
 }
+export function normalizeFieldGenerator(field: BuilderField): BuilderField {
+    if (field.generator === 'random.uuid') {
+        if (field.derived || field.reference) return { ...field, generator: '' };
+        return {
+            ...field, type: 'uuid', generator: '',
+            min: undefined, max: undefined, temporalMin: undefined, temporalMax: undefined, distribution: '',
+        };
+    }
+
+    const generator = legacyGeneratorNames.get(field.generator);
+    return generator ? { ...field, generator } : field;
+}
+
+export function fieldGenerator(field: BuilderField): string {
+    return field.derived || field.reference ? '' : field.generator;
+}
+
+export function effectiveFieldType(field: BuilderField): string {
+    return fieldGenerator(field) ? 'string' : field.type;
+}
+
 export function fieldTypeLabel(field: BuilderField) {
-    return field.type === 'decimal' ? `decimal(${field.precision},${field.scale})` : field.type;
+    const type = effectiveFieldType(field);
+    return type === 'decimal' ? `decimal(${field.precision},${field.scale})` : type;
 }
 export function baseType(doc: BuilderDocument, type: string) {
     return doc.types.find(item => item.name === type)?.base ?? type;
@@ -250,14 +278,17 @@ export function specificationObject(doc: BuilderDocument) {
                 {
                     ...(table.locale ? { locale: table.locale } : {}),
                     fields: Object.fromEntries(
-                        table.fields.map(field => {
+                        table.fields.map(original => {
+                            const field = normalizeFieldGenerator(original);
+                            const generator = fieldGenerator(field);
                             const targetTable = doc.tables.find(
                                 item => item.id === field.reference?.tableId,
                             );
                             const targetField = targetTable?.fields.find(
                                 item => item.id === field.reference?.fieldId,
                             );
-                            const temporal = ['date', 'datetime', 'time'].includes(baseType(doc, field.type));
+                            const fieldBaseType = baseType(doc, field.type);
+                            const temporal = ['date', 'datetime', 'time'].includes(fieldBaseType);
                             const min = temporal ? field.temporalMin : field.min;
                             const max = temporal ? field.temporalMax : field.max;
                             const distribution = field.distribution === 'normal'
@@ -266,24 +297,21 @@ export function specificationObject(doc: BuilderDocument) {
                             return [
                                 field.name,
                                 {
-                                    ...(!field.reference ? { type: field.type === 'int' ? 'integer' : field.type } : {}),
+                                    ...(generator ? { generator } : !field.reference
+                                        ? { type: field.type === 'int' ? 'integer' : field.type }
+                                        : {}),
                                     ...(field.primary ? { primary: true } : {}),
                                     ...(field.unique || field.reference?.cardinality === '1:1'
                                         ? { unique: true }
                                         : {}),
                                     ...(field.pii ? { pii: true } : {}),
                                     ...(field.nullRate ? { null_rate: field.nullRate / 100 } : {}),
-                                    ...(min !== undefined ? { min } : {}),
-                                    ...(max !== undefined ? { max } : {}),
-                                    ...(baseType(doc, field.type) === 'decimal'
-                                        ? { scale: field.scale }
-                                        : {}),
-                                    ...(field.generator && !field.derived
-                                        ? { generator: field.generator }
-                                        : {}),
+                                    ...(!generator && min !== undefined ? { min } : {}),
+                                    ...(!generator && max !== undefined ? { max } : {}),
+                                    ...(!generator && fieldBaseType === 'decimal' ? { scale: field.scale } : {}),
                                     ...(field.locale ? { locale: field.locale } : {}),
                                     ...(field.derived ? { derived: field.expression } : {}),
-                                    ...(distribution && !field.derived ? { distribution } : {}),
+                                    ...(distribution && !field.derived && !generator ? { distribution } : {}),
                                     ...(field.reference && targetTable && targetField
                                         ? {
                                               ref: `${targetTable.name}.${targetField.name}`,
@@ -416,7 +444,10 @@ export function readDraft(raw: string | null): BuilderDocument | null {
             )
         )
             return null;
-        return doc;
+        return {
+            ...doc,
+            tables: doc.tables.map(table => ({ ...table, fields: table.fields.map(normalizeFieldGenerator) })),
+        };
     } catch {
         return null;
     }

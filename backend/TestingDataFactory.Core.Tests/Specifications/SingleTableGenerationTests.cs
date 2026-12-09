@@ -72,11 +72,68 @@ public class SingleTableGenerationTests
         Assert.That(rows.Select(row => (bool)row.Values["flag"]!), Is.EquivalentTo(new[] { true, false }));
     }
 
+    [Test]
+    public async Task WritesCsvWithPlainRandomStrings()
+    {
+        var parsed = parser.Parse("""
+            spec_version: "1.0"
+            locale: ru_RU
+            types: {}
+            tables:
+              users:
+                fields:
+                  id: { type: integer, primary: true, min: 1, max: 100000 }
+                  created_at: { type: date, min: 2023-01-01, max: 2025-12-31 }
+                  new_field: { type: string }
+                rules: []
+            generation:
+              seed: 42
+              mode: valid
+              rows: { users: 100 }
+              output: { csv: { delimiter: "," } }
+            """);
+        Assert.That(parsed.IsSuccess, Is.True, string.Join("; ", parsed.Diagnostics));
+        var result = parser.Generate(parsed.Specification!);
+        Assert.That(result.IsSuccess, Is.True, string.Join("; ", result.Diagnostics));
+
+        await using var output = new MemoryStream();
+        await result.WriteCsvAsync(output);
+        var lines = System.Text.Encoding.UTF8.GetString(output.ToArray()).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.That(lines, Has.Length.EqualTo(101));
+        Assert.That(lines[0], Is.EqualTo("id,created_at,new_field"));
+        Assert.That(lines.Skip(1).Select(line => line.Split(',')[2].Length), Is.All.EqualTo(12));
+        Assert.That(Values(result), Is.EqualTo(Values(parser.Generate(parsed.Specification!))));
+    }
+
+    [TestCase("min_length: 2, max_length: 5", 2, 5)]
+    [TestCase("min_length: 15", 15, 15)]
+    [TestCase("max_length: 3", 3, 3)]
+    [TestCase("max_length: 0", 0, 0)]
+    public void GeneratesStringsWithinLengthBounds(string constraints, int min, int max)
+    {
+        var result = parser.Generate(Parse("x: { type: string, " + constraints + " }"), Options(100, 42));
+        Assert.That(result.IsSuccess, Is.True, string.Join("; ", result.Diagnostics));
+        Assert.That(result.Rows!.Select(row => ((string)row.Values["x"]!).Length), Is.All.InRange(min, max));
+    }
+
+    [Test]
+    public void GeneratesAllUniqueStringsAcrossLengthsAndHonoursNullRate()
+    {
+        var parsed = Parse("x: { type: string, primary: true, min_length: 0, max_length: 1 }, empty: { type: string, null_rate: 1 }");
+        var result = parser.Generate(parsed, Options(17, 7));
+        Assert.That(result.IsSuccess, Is.True, string.Join("; ", result.Diagnostics));
+        var rows = result.Rows!.ToArray();
+        Assert.That(rows.Select(row => row.Values["x"]), Is.EquivalentTo("0123456789abcdef".Select(c => c.ToString()).Append(string.Empty)));
+        Assert.That(rows.Select(row => row.Values["empty"]), Is.All.Null);
+    }
+
     [TestCase("x: { type: boolean, unique: true }", 3, "INSUFFICIENT_UNIQUE_VALUES")]
     [TestCase("x: { type: boolean, unique: true, true_rate: 1 }", 2, "INSUFFICIENT_UNIQUE_VALUES")]
     [TestCase("x: { type: integer, min: 4, max: 5, unique: true, null_rate: 0.5 }", 3, "UNSUPPORTED_NULLABLE_UNIQUE_CAPACITY")]
     [TestCase("x: { type: integer, unique: true }", 102, "INSUFFICIENT_UNIQUE_VALUES")]
-    [TestCase("x: { type: string }", 1, "UNSUPPORTED_GENERATION_FIELD")]
+    [TestCase("x: { type: regex, pattern: '[a-z]' }", 1, "UNSUPPORTED_GENERATION_FIELD")]
+    [TestCase("x: { type: string, min_length: 0, max_length: 1, unique: true }", 18, "INSUFFICIENT_UNIQUE_VALUES")]
+    [TestCase("x: { type: string, min_length: 4097 }", 1, "UNSUPPORTED_STRING_LENGTH")]
     public void RejectsUnsupportedOrUnsafeJobsBeforeReturningRows(string fields, int count, string code)
     {
         var result = parser.Generate(Parse(fields), Options(count, 1));

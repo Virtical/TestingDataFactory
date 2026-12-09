@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { Link45deg, Table, Trash3 } from 'react-bootstrap-icons';
 import {
     FIELD_TYPES,
-    GENERATORS,
+    GENERATOR_EXAMPLES,
     LOCALES,
     arithmeticPreview,
     baseType,
+    effectiveFieldType,
+    fieldGenerator,
     newReference,
     updateField,
     updateTable,
@@ -111,6 +113,8 @@ export function BuilderInspector({
         if (table) onChange(updateTable(doc, table.id, patch));
     };
     const ref = field?.reference;
+    const generator = field ? fieldGenerator(field) : '';
+    const generatorExample = Object.hasOwn(GENERATOR_EXAMPLES, generator) ? GENERATOR_EXAMPLES[generator] : undefined;
     const targetTable = doc.tables.find(item => item.id === ref?.tableId);
     const targetField = targetTable?.fields.find(item => item.id === ref?.fieldId);
     const title =
@@ -314,7 +318,8 @@ export function BuilderInspector({
                             </Control>
                             <Control label="Тип данных">
                                 <Select
-                                    value={field.type}
+                                    value={effectiveFieldType(field)}
+                                    disabled={Boolean(generator)}
                                     onChange={value => patchField({ type: value })}
                                 >
                                     {[...FIELD_TYPES, ...doc.types.map(item => item.name)].map(
@@ -334,16 +339,17 @@ export function BuilderInspector({
                                 <>
                                     <Control label="Генератор">
                                         <Select
-                                            value={field.generator}
-                                            onChange={value => patchField({ generator: value })}
+                                            value={generator}
+                                            onChange={value => patchField(value
+                                                ? { generator: value, reference: undefined }
+                                                : { generator: '' })}
                                         >
-                                            {GENERATORS.map(generator => (
-                                                <option
-                                                    key={generator}
-                                                    value={generator}
-                                                >
-                                                    {generator || 'Не задан'}
-                                                </option>
+                                            <option value="">Не задан</option>
+                                            {generator && !generatorExample && (
+                                                <option value={generator} disabled>{generator} (недоступен)</option>
+                                            )}
+                                            {Object.keys(GENERATOR_EXAMPLES).map(name => (
+                                                <option key={name} value={name}>{name}</option>
                                             ))}
                                         </Select>
                                     </Control>
@@ -353,6 +359,7 @@ export function BuilderInspector({
                                             onChange={value => {
                                                 const [tableId, fieldId] = value.split('/');
                                                 patchField({
+                                                    ...(value ? { generator: '', type: effectiveFieldType(field) } : {}),
                                                     reference: value
                                                         ? newReference(tableId, fieldId)
                                                         : undefined,
@@ -416,7 +423,7 @@ export function BuilderInspector({
                             )}
                         </section>
                     )}
-                    {['int', 'decimal'].includes(baseType(doc, field.type)) && (
+                    {!generator && ['int', 'decimal'].includes(baseType(doc, field.type)) && (
                         <section className="builder-inspector__section">
                             {!field.derived && (
                                 <div className="builder-control-pair">
@@ -510,7 +517,7 @@ export function BuilderInspector({
                     )}
                     {!field.derived && tab === 'Основные' && (
                         <section className="builder-inspector__section">
-                            {['int', 'decimal'].includes(baseType(doc, field.type)) && (
+                            {!generator && ['int', 'decimal'].includes(baseType(doc, field.type)) && (
                                 <>
                                     <Control
                                         label="Распределение"
@@ -568,26 +575,10 @@ export function BuilderInspector({
                                     <LocaleOptions inherit />
                                 </Select>
                             </Control>
-                            {field.generator && (
+                            {generatorExample && (
                                 <div className="builder-example">
                                     <strong>Пример формата</strong>
-                                    <code>
-                                        {
-                                            (
-                                                {
-                                                    'internet.email': 'ivan.petrov@example.ru',
-                                                    'person.fullName': 'Иван Петров',
-                                                    'person.firstName': 'Иван',
-                                                    'person.lastName': 'Петров',
-                                                    'phone.number': '+7 900 123-45-67',
-                                                    'address.city': 'Екатеринбург',
-                                                    'commerce.productName': 'Книга',
-                                                    'random.uuid':
-                                                        '550e8400-e29b-41d4-a716-446655440000',
-                                                } as Record<string, string>
-                                            )[field.generator]
-                                        }
-                                    </code>
+                                    <code>{generatorExample}</code>
                                 </div>
                             )}
                         </section>
