@@ -263,7 +263,7 @@ export function specificationObject(doc: BuilderDocument) {
                 {
                     ...(type.base === 'enum'
                         ? {
-                              values: type.values
+                              enum: type.values
                                   .split(',')
                                   .map(value => value.trim())
                                   .filter(Boolean),

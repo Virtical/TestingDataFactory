@@ -121,20 +121,24 @@ function readField(name: string, value: unknown, previous?: BuilderField): Build
 
 function readType(name: string, value: unknown, previous?: BuilderType): BuilderType {
     const data = object(value, `Тип ${name}`);
-    knownProperties(data, ['type', 'values', 'description'], `Тип ${name}`);
+    knownProperties(data, ['type', 'enum', 'values', 'description'], `Тип ${name}`);
+    if (data.enum !== undefined && (data.type !== undefined || data.values !== undefined)) {
+        throw new Error(`Тип ${name}: укажите одно определение типа.`);
+    }
+    const values = data.enum === undefined ? data.values : data.enum;
     if (
-        data.values !== undefined &&
-        (!Array.isArray(data.values) ||
-            !data.values.every(item => typeof item === 'string' && !item.includes(',')))
+        values !== undefined &&
+        (!Array.isArray(values) || !values.every(item =>
+            typeof item === 'string' && !item.includes(',') && (data.enum === undefined || item.trim() === item)))
     ) {
-        throw new Error(`Тип ${name}: values должен содержать список строк без запятых.`);
+        throw new Error(`Тип ${name}: конструктор принимает список строк без запятых и пробелов по краям.`);
     }
     const base = text(data.type, 'string');
     return {
         id: previous?.id ?? newId(),
         name,
-        base: data.values !== undefined ? 'enum' : base === 'integer' ? 'int' : base,
-        values: Array.isArray(data.values) ? data.values.join(', ') : '',
+        base: values !== undefined ? 'enum' : base === 'integer' ? 'int' : base,
+        values: Array.isArray(values) ? values.join(', ') : '',
         description: text(data.description, previous?.description),
     };
 }
