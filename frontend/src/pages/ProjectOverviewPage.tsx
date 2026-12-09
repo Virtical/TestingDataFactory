@@ -84,10 +84,7 @@ function DatasetOverview({ projectId, file }: { projectId: string; file: Specifi
                     <DatasetGenerator
                         projectId={projectId}
                         specification={file.content}
-                        initialFormat={null}
-                        version={version}
                         sourceError={parsed.error}
-                        historyScope={user ? JSON.stringify([user.email, projectId]) : undefined}
                     />
                 </div>
             </main>

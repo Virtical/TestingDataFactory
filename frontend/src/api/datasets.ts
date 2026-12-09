@@ -6,8 +6,6 @@ export type DatasetDownload = {
     id: string | null;
     blob: Blob;
     fileName: string;
-    seed: string | null;
-    format: DatasetFormat;
 };
 
 export type DatasetArtifact = {
@@ -35,23 +33,21 @@ export async function generateDataset(
         signal,
     });
     const contentType = response.headers.get('Content-Type');
-    const resultFormat = contentType?.includes('application/json') ? 'json' : 'csv';
-    const extension = contentType?.includes('application/zip') ? 'zip' : resultFormat;
-    return readDatasetDownload(response, `dataset.${extension}`, resultFormat);
+    const extension = contentType?.includes('application/zip') ? 'zip'
+        : contentType?.includes('application/json') ? 'json' : 'csv';
+    return readDatasetDownload(response, `dataset.${extension}`);
 }
 
 export async function downloadDataset(artifact: DatasetArtifact, signal: AbortSignal): Promise<DatasetDownload> {
     const response = await requestResponse(`/api/datasets/${encodeURIComponent(artifact.id)}/download`, { signal });
-    return readDatasetDownload(response, artifact.fileName, artifact.format);
+    return readDatasetDownload(response, artifact.fileName);
 }
 
-async function readDatasetDownload(response: Response, fileName: string, format: DatasetFormat): Promise<DatasetDownload> {
+async function readDatasetDownload(response: Response, fileName: string): Promise<DatasetDownload> {
     const disposition = response.headers.get('Content-Disposition');
     return {
         id: response.headers.get('X-Dataset-Id'),
         blob: await response.blob(),
         fileName: disposition?.match(/filename="([^"]+)"/i)?.[1] ?? fileName,
-        seed: response.headers.get('X-Generation-Seed'),
-        format,
     };
 }
