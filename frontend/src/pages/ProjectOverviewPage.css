@@ -307,10 +307,13 @@
     font-size: 14px;
 }
 
-.generation-runs th:nth-child(1) { width: 17%; }
-.generation-runs th:nth-child(2) { width: 12%; }
-.generation-runs th:nth-child(3) { width: 35%; }
-.generation-runs th:nth-child(4) { width: 16%; }
+.generation-runs {
+    table-layout: fixed;
+}
+
+.generation-runs th {
+    width: 20%;
+}
 
 .generation-runs :is(th, td):not(:last-child) {
     padding-right: 8px;

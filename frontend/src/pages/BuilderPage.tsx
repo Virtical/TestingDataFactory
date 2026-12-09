@@ -87,7 +87,7 @@ type ValidationState = {
     error?: string;
 };
 
-function initialBuilderState(storageKey: string, file: SpecificationFile | null, project?: SavedProject) {
+function initialBuilderState(storageKey: string, file: SpecificationFile | null, project?: SavedProject, newProject = false) {
     if (project) {
         let draft: ProjectDraft | null = null;
         try {
@@ -143,6 +143,10 @@ function initialBuilderState(storageKey: string, file: SpecificationFile | null,
         };
     }
 
+    if (newProject) {
+        return { doc: emptyDocument(), yamlContent: null, view: 'builder' as const, error: null, conflict: null };
+    }
+
     try {
         const draft = readProjectDraft(localStorage, projectDraftStorageKey(storageKey));
         if (draft) return {
@@ -165,9 +169,10 @@ export function BuilderPage() {
     const location = useLocation();
     const navigate = useNavigate();
     const [file] = useState(() => (isSpecificationFile(location.state) ? location.state : null));
+    const [newProject] = useState(() => location.state?.newProject === true);
 
     useEffect(() => {
-        if (!isSpecificationFile(location.state)) return;
+        if (!isSpecificationFile(location.state) && location.state?.newProject !== true) return;
         navigate(
             { pathname: location.pathname, search: location.search, hash: location.hash },
             { replace: true, state: null },
@@ -180,6 +185,7 @@ export function BuilderPage() {
             key={storageKey}
             storageKey={storageKey}
             file={file}
+            newProject={newProject}
         />
     );
 }
@@ -199,13 +205,15 @@ function BuilderEditor({
     storageKey,
     file: importedFile,
     project,
+    newProject,
 }: {
     storageKey: string;
     file: SpecificationFile | null;
     project?: SavedProject;
+    newProject?: boolean;
 }) {
     const navigate = useNavigate();
-    const [initial] = useState(() => initialBuilderState(storageKey, importedFile, project));
+    const [initial] = useState(() => initialBuilderState(storageKey, importedFile, project, newProject));
     const [history, dispatch] = useReducer(historyReducer, {
         past: [],
         present: initial.doc,

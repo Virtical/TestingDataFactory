@@ -43,7 +43,8 @@ export function HomePage() {
     const job = currentJob?.job;
     const status = job?.status;
     const isGenerating = Boolean(jobId) && !currentJob?.unavailable && (!job || isPending(job));
-    const isBusy = isSubmitting || isGenerating || isReadingFile;
+    const isCreatingDraft = isSubmitting || isGenerating;
+    const isBusy = isCreatingDraft || isReadingFile;
     const jobError = currentJob?.error ?? (status === 'Failed'
         ? job?.errorMessage || 'Не удалось сгенерировать спецификацию'
         : null);
@@ -220,11 +221,11 @@ export function HomePage() {
                     />
                     {uploadError && <p className="create-spec__error" role="alert">{uploadError}</p>}
 
-                    <div className="create-spec__cards">
+                    <div className="create-spec__cards" inert={isCreatingDraft}>
                         <button
                             type="button"
                             className="spec-card spec-card--action"
-                            onClick={() => navigate('/builder')}
+                            onClick={() => navigate('/builder', { state: { newProject: true } })}
                             aria-label="Собрать в конструкторе"
                         >
                             <span className="spec-card__icon">
@@ -241,7 +242,7 @@ export function HomePage() {
                             type="button"
                             className="spec-card spec-card--action"
                             onClick={() => fileInputRef.current?.click()}
-                            disabled={isBusy}
+                            disabled={isReadingFile}
                             aria-label="Загрузить спецификацию"
                             aria-busy={isReadingFile}
                         >
