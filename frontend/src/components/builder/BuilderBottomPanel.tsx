@@ -8,6 +8,8 @@ import {
 import { Select } from './BuilderControls';
 
 export type BuilderEvent = { id: string; message: string; time: string };
+const tabs = ['Правила (CEL)', 'События', 'Валидация'] as const;
+export type BuilderBottomTab = (typeof tabs)[number];
 
 export function BuilderBottomPanel({
     doc,
@@ -29,8 +31,8 @@ export function BuilderBottomPanel({
     isValidated: boolean;
     onRetryValidation?: () => void;
     events: BuilderEvent[];
-    tab: string;
-    onTabChange: (value: string) => void;
+    tab: BuilderBottomTab;
+    onTabChange: (value: BuilderBottomTab) => void;
     selection: Selection;
     onSelect: (selection: Selection) => void;
 }) {
@@ -64,14 +66,14 @@ export function BuilderBottomPanel({
     return (
         <section
             className="builder-bottom"
-            aria-label="Правила и диагностика"
+            aria-label="Правила, события и валидация"
         >
             <div
                 className="builder-bottom__tabs"
                 role="tablist"
                 aria-label="Проверка спецификации"
             >
-                {['Правила (CEL)', 'События', 'Диагностика', 'Валидация'].map(item => (
+                {tabs.map(item => (
                     <button
                         role="tab"
                         type="button"
@@ -81,7 +83,7 @@ export function BuilderBottomPanel({
                         onClick={() => onTabChange(item)}
                     >
                         {item}
-                        {item === 'Диагностика' && diagnostics.length > 0 && (
+                        {item === 'Валидация' && diagnostics.length > 0 && (
                             <span className="builder-count">{diagnostics.length}</span>
                         )}
                         {item === 'Валидация' && validationIcon && (
@@ -210,11 +212,24 @@ export function BuilderBottomPanel({
                             Здесь появится история действий со схемой.
                         </div>
                     )
-                ) : tab === 'Диагностика' ? (
-                    diagnostics.length ? (
-                        diagnostics.map((item, index) => (
+                ) : (
+                    <>
+                        <div className="builder-validation">
+                            {validationIcon && (
+                                <validationIcon.Icon className={validationIcon.className} size={27}
+                                    role="img" aria-label={validationIcon.label} />
+                            )}
+                            <div>
+                                <strong role="status">{validationStatus}</strong>
+                                {onRetryValidation && (
+                                    <button className="builder-inline-link" onClick={onRetryValidation}>Повторить проверку</button>
+                                )}
+                            </div>
+                        </div>
+                        {diagnostics.map((item, index) => (
                             <button
                                 className="builder-diagnostic"
+                                type="button"
                                 key={index}
                                 onClick={() => item.selection && onSelect(item.selection)}
                             >
@@ -223,39 +238,8 @@ export function BuilderBottomPanel({
                                     : <ExclamationCircle size={17} className="builder-text-warning" role="img" aria-label="Предупреждение" />}
                                 <span>{item.message}</span>
                             </button>
-                        ))
-                    ) : (
-                        <div className="builder-validation">
-                            {isValidated && <CheckCircle size={25} className="builder-text-success" />}
-                            <div>
-                                <strong role="status">{validationStatus}</strong>
-                                {onRetryValidation && (
-                                    <button className="builder-inline-link" onClick={onRetryValidation}>Повторить проверку</button>
-                                )}
-                            </div>
-                        </div>
-                    )
-                ) : (
-                    <div className="builder-validation">
-                        {validationIcon && (
-                            <validationIcon.Icon className={validationIcon.className} size={27}
-                                role="img" aria-label={validationIcon.label} />
-                        )}
-                        <div>
-                            <strong role="status">{validationStatus}</strong>
-                            {onRetryValidation && (
-                                <button className="builder-inline-link" onClick={onRetryValidation}>Повторить проверку</button>
-                            )}
-                            {hasErrors && (
-                                <button
-                                    className="builder-inline-link"
-                                    onClick={() => onTabChange('Диагностика')}
-                                >
-                                    Посмотреть диагностику
-                                </button>
-                            )}
-                        </div>
-                    </div>
+                        ))}
+                    </>
                 )}
             </div>
         </section>

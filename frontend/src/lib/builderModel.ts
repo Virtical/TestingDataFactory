@@ -101,7 +101,7 @@ export type Selection =
     | { kind: 'table'; tableId: string }
     | { kind: 'field' | 'relation'; tableId: string; fieldId: string }
     | { kind: 'type'; typeId: string }
-    | { kind: 'generation' | 'spec_version' | 'locale' };
+    | { kind: 'generation' };
 export type Diagnostic = { message: string; severity: 'error' | 'warning'; selection?: Selection };
 
 export const newId = () => crypto.randomUUID();

@@ -136,9 +136,7 @@ export function BuilderInspector({
                   : table.name
               : customType
                 ? 'Пользовательский тип данных'
-                : selection.kind === 'generation'
-                  ? 'Общие настройки генерации'
-                  : 'Параметры спецификации';
+                : 'Общие настройки спецификации и генерации';
     const tabs = [
         'Основные',
         'Описание',

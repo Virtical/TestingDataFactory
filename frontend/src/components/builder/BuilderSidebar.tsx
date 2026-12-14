@@ -5,8 +5,6 @@ import {
     ChevronDown,
     ChevronRight,
     Folder2,
-    Gear,
-    Globe2,
     Layers,
     PlusLg,
     Table,
@@ -61,6 +59,8 @@ export function BuilderSidebar({
     onAddType: () => void;
 }) {
     const [expanded, setExpanded] = useState<string[]>([]);
+    const selectSettings = () => onSelect({ kind: 'generation' });
+    const rows = doc.tables.map(table => `${table.name}: ${table.rows}`).join(', ');
     return (
         <aside
             className="builder-sidebar"
@@ -73,36 +73,29 @@ export function BuilderSidebar({
                 <Box size={27} />
                 <span>DataForge</span>
             </Link>
-            <div className="builder-sidebar__title">
-                <span>Структура спецификации</span>
-                <button
-                    className="builder-mini-button"
-                    title="Добавить таблицу"
-                    aria-label="Добавить таблицу в структуру"
-                    onClick={onAddTable}
-                >
-                    <PlusLg />
-                </button>
-            </div>
             <div className="builder-sidebar__scroll">
                 <section className="builder-tree-section">
                     <details open>
                         <summary
-                            className={`builder-tree-row${selection.kind === 'spec_version' ? ' is-selected' : ''}`}
-                            onClick={() => onSelect({ kind: 'spec_version' })}
+                            className={`builder-tree-row${selection.kind === 'generation' ? ' is-selected' : ''}`}
+                            onClick={selectSettings}
                         >
                             <ChevronDown size={11} />
                             <Folder2 size={19} />
                             <strong>spec_version</strong>
                             <span className="builder-count">{doc.version}</span>
                         </summary>
-                        <button
-                            className={`builder-tree-row builder-tree-row--indent${selection.kind === 'locale' ? ' is-selected' : ''}`}
-                            onClick={() => onSelect({ kind: 'locale' })}
-                        >
-                            <Globe2 size={19} />
-                            <strong>locale</strong>
-                            <span className="builder-count">{doc.locale}</span>
+                        <button className="builder-tree-item" onClick={selectSettings}>
+                            locale: {doc.locale}
+                        </button>
+                        <button className="builder-tree-item" onClick={selectSettings}>
+                            seed: {doc.seed ?? 'не задан'}
+                        </button>
+                        <button className="builder-tree-item" onClick={selectSettings} title={rows}>
+                            rows: {'{ '}{rows}{' }'}
+                        </button>
+                        <button className="builder-tree-item" onClick={selectSettings}>
+                            output: {doc.output === 'postgres' ? 'PostgreSQL' : doc.output.toUpperCase()}
                         </button>
                     </details>
                 </section>
@@ -212,39 +205,6 @@ export function BuilderSidebar({
                     >
                         <PlusLg />
                     </button>
-                </section>
-                <section className="builder-tree-section">
-                    <details open>
-                        <summary
-                            className={`builder-tree-row${selection.kind === 'generation' ? ' is-selected' : ''}`}
-                            onClick={() => onSelect({ kind: 'generation' })}
-                        >
-                            <ChevronDown size={11} />
-                            <Gear size={19} />
-                            <strong>generation</strong>
-                        </summary>
-                        <button
-                            className="builder-tree-item"
-                            onClick={() => onSelect({ kind: 'generation' })}
-                        >
-                            seed: {doc.seed ?? 'не задан'}
-                        </button>
-                        <button
-                            className="builder-tree-item"
-                            onClick={() => onSelect({ kind: 'generation' })}
-                            title={doc.tables.map(table => `${table.name}: ${table.rows}`).join(', ')}
-                        >
-                            rows: {'{ '}
-                            {doc.tables.map(table => `${table.name}: ${table.rows}`).join(', ')}
-                            {' }'}
-                        </button>
-                        <button
-                            className="builder-tree-item"
-                            onClick={() => onSelect({ kind: 'generation' })}
-                        >
-                            output: {doc.output === 'postgres' ? 'PostgreSQL' : doc.output.toUpperCase()}
-                        </button>
-                    </details>
                 </section>
             </div>
         </aside>

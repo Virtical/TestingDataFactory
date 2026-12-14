@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { stringify } from 'yaml';
 import { validateSpecification, type SpecificationValidation } from '../api/specifications';
 import { type ApiError } from '../api/request';
@@ -8,7 +8,7 @@ import {
     ArrowLeft,
     ArrowReturnLeft,
     ArrowReturnRight,
-    Check2,
+    ArrowRight,
     ChevronDown,
     Download,
 } from 'react-bootstrap-icons';
@@ -16,7 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { BuilderSidebar } from '../components/builder/BuilderSidebar';
 import { BuilderCanvas } from '../components/builder/BuilderCanvas';
 import { BuilderInspector } from '../components/builder/BuilderInspector';
-import { BuilderBottomPanel, type BuilderEvent } from '../components/builder/BuilderBottomPanel';
+import { BuilderBottomPanel, type BuilderBottomTab, type BuilderEvent } from '../components/builder/BuilderBottomPanel';
 import { BuilderDialog, CreateItemDialog } from '../components/builder/BuilderDialog';
 import { BuilderYamlEditor } from '../components/builder/BuilderYamlEditor';
 import { readBuilderYaml } from '../lib/builderYaml';
@@ -214,6 +214,9 @@ function BuilderEditor({
     newProject?: boolean;
 }) {
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const chatJob = searchParams.get('job');
+    const chatSearch = chatJob ? `?${new URLSearchParams({ job: chatJob })}` : '';
     const [initial] = useState(() => initialBuilderState(storageKey, importedFile, project, newProject));
     const [history, dispatch] = useReducer(historyReducer, {
         past: [],
@@ -242,13 +245,13 @@ function BuilderEditor({
     const [selection, setSelection] = useState<Selection>({ kind: 'generation' });
     const [dialog, setDialog] = useState<Dialog | null>(null);
     const [events, setEvents] = useState<BuilderEvent[]>([]);
-    const [bottomTab, setBottomTab] = useState('Правила (CEL)');
+    const [bottomTab, setBottomTab] = useState<BuilderBottomTab>('Правила (CEL)');
     const [saved, setSaved] = useState(() => project ? {
         revision: initial.revision ?? project.revision,
         key: projectSnapshotKey(project),
     } : null);
     const [conflict, setConflict] = useState(initial.conflict);
-    const [showConflict, setShowConflict] = useState(false);
+    const [conflictAction, setConflictAction] = useState<'save' | 'generation' | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState('');
     const [draftError, setDraftError] = useState('');
@@ -321,8 +324,6 @@ function BuilderEditor({
             : undefined;
     const activeSelection: Selection =
         selection.kind === 'generation' ||
-        selection.kind === 'spec_version' ||
-        selection.kind === 'locale' ||
         selectedType ||
         (selectedTable &&
             (selection.kind === 'table' ||
@@ -356,7 +357,7 @@ function BuilderEditor({
             }
         } else {
             if (serializationError) {
-                setBottomTab('Диагностика');
+                setBottomTab('Валидация');
                 setNotice(serializationError);
                 return false;
             }
@@ -402,7 +403,7 @@ function BuilderEditor({
     } = {}) => {
         if (saveRequest.current) return;
         if (conflict && !overwrite) {
-            setShowConflict(true);
+            setConflictAction(openGeneration ? 'generation' : 'save');
             return;
         }
         if (snapshot.name.length > 200) {
@@ -418,7 +419,8 @@ function BuilderEditor({
         saveRequest.current = controller;
         setIsSaving(true);
         setSaveError('');
-        setShowConflict(false);
+        setConflictAction(null);
+        
         try {
             const serverProject = project && saved
                 ? await updateProject(project.id, snapshot, overwrite?.revision ?? saved.revision, controller.signal)
@@ -441,7 +443,7 @@ function BuilderEditor({
                 }
                 navigate(openGeneration
                     ? `/project/${serverProject.id}`
-                    : `/project/${serverProject.id}/edit`, { replace: true });
+                    : `/project/${serverProject.id}/edit${chatSearch}`, { replace: true });
                 return;
             }
             setSaved({ revision: serverProject.revision, key: snapshotKey });
@@ -460,7 +462,7 @@ function BuilderEditor({
                     const latest = await getProject(project.id, controller.signal);
                     if (!controller.signal.aborted) {
                         setConflict(latest);
-                        setShowConflict(true);
+                        setConflictAction(openGeneration ? 'generation' : 'save');
                     }
                 } catch {
                     if (!controller.signal.aborted) {
@@ -476,11 +478,11 @@ function BuilderEditor({
             if (saveRequest.current === controller) saveRequest.current = null;
             if (!controller.signal.aborted) setIsSaving(false);
         }
-    }, [conflict, snapshot, doc, project, dirty, saved, snapshotKey, draftKey, storageKey, navigate, addEvent]);
+    }, [conflict, snapshot, doc, project, dirty, saved, snapshotKey, draftKey, storageKey, chatSearch, navigate, addEvent]);
 
     const openServerVersion = (latest: SavedProject) => {
         if (!readDraft(JSON.stringify(latest.builderDocument))) {
-            setShowConflict(false);
+            setConflictAction(null);
             setSaveError('Версия документа проекта на сервере не поддерживается редактором.');
             return;
         }
@@ -492,7 +494,7 @@ function BuilderEditor({
         setSelection({ kind: 'generation' });
         setConflict(null);
         setSaveError('');
-        setShowConflict(false);
+        setConflictAction(null);
     };
 
     useEffect(() => {
@@ -553,7 +555,7 @@ function BuilderEditor({
     const file = () => createSpecificationFile(currentDocument.name, source);
     const download = async (format: 'yaml' | 'json') => {
         if (serializationError) {
-            setBottomTab('Диагностика');
+            setBottomTab('Валидация');
             setNotice(serializationError);
             setMenuOpen(false);
             return;
@@ -745,24 +747,27 @@ function BuilderEditor({
                 }}
             />
             <header className="builder-header">
-                <button
-                    className="builder-icon-button"
-                    aria-label={project ? 'Вернуться к проекту' : 'Вернуться к проектам'}
-                    title={project ? 'Вернуться к проекту' : 'Вернуться к проектам'}
-                    onClick={() => navigate(project ? `/project/${project.id}` : '/dashboard')}
-                >
-                    <ArrowLeft size={19} />
-                </button>
-                <div className="builder-header__title">
-                    <h1>Конструктор спецификации</h1>
-                    <button
-                        title="Изменить название и настройки"
-                        onClick={() => selectItem({ kind: 'generation' })}
+                <div className="builder-header__identity">
+                    <Link
+                        className="builder-icon-button"
+                        aria-label="Вернуться к чату"
+                        title="Вернуться к чату"
+                        to={{ pathname: '/dashboard', search: chatSearch }}
                     >
-                        {doc.name || 'Без названия'}
-                    </button>
+                        <ArrowLeft size={17} aria-hidden="true" />
+                    </Link>
+                    <div className="builder-header__title">
+                        <h1>Конструктор спецификации</h1>
+                        <button
+                            type="button"
+                            title="Изменить название и настройки"
+                            onClick={() => selectItem({ kind: 'generation' })}
+                        >
+                            {snapshot.name}
+                        </button>
+                    </div>
+                    <span className="builder-count">v{currentDocument.version}</span>
                 </div>
-                <span className="builder-count">v{doc.version}</span>
                 <div
                     className="builder-view-tabs"
                     role="group"
@@ -785,97 +790,72 @@ function BuilderEditor({
                         YAML
                     </button>
                 </div>
-                <span
-                    className="builder-save-state"
-                    role="status"
-                >
-                    {isSaving ? (
-                        'Сохраняем проект…'
-                    ) : conflict ? (
-                        'Конфликт версий'
-                    ) : saveError ? (
-                        'Не сохранено'
-                    ) : !dirty ? (
-                        <>
-                            <Check2 size={14} /> Проект сохранён
-                        </>
-                    ) : project ? (
-                        'Есть несохранённые изменения'
-                    ) : (
-                        'Черновик проекта'
-                    )}
-                </span>
-                <div className="builder-header__history">
-                    <button
-                        title="Отменить (Ctrl+Z)"
-                        aria-label="Отменить действие"
-                        disabled={view === 'yaml' || !history.past.length}
-                        onClick={() => {
-                            dispatch({ type: 'undo' });
-                            addEvent('Действие отменено');
-                        }}
-                    >
-                        <ArrowReturnLeft size={19} />
-                    </button>
-                    <button
-                        title="Повторить (Ctrl+Shift+Z)"
-                        aria-label="Повторить действие"
-                        disabled={view === 'yaml' || !history.future.length}
-                        onClick={() => {
-                            dispatch({ type: 'redo' });
-                            addEvent('Действие повторено');
-                        }}
-                    >
-                        <ArrowReturnRight size={19} />
-                    </button>
-                </div>
-                <div
-                    className="builder-save"
-                    ref={menuRef}
-                >
-                    <div className="builder-save__buttons">
-                        <button disabled={isSaving} onClick={() => void save()}>
-                            {isSaving ? 'Сохраняем…' : 'Сохранить'}
+                <div className="builder-header__actions">
+                    <div className="builder-header__history">
+                        <button
+                            title="Отменить (Ctrl+Z)"
+                            aria-label="Отменить действие"
+                            disabled={view === 'yaml' || !history.past.length}
+                            onClick={() => {
+                                dispatch({ type: 'undo' });
+                                addEvent('Действие отменено');
+                            }}
+                        >
+                            <ArrowReturnLeft size={19} />
                         </button>
                         <button
-                            aria-label="Варианты сохранения"
-                            aria-expanded={menuOpen}
-                            onClick={() => setMenuOpen(!menuOpen)}
+                            title="Повторить (Ctrl+Shift+Z)"
+                            aria-label="Повторить действие"
+                            disabled={view === 'yaml' || !history.future.length}
+                            onClick={() => {
+                                dispatch({ type: 'redo' });
+                                addEvent('Действие повторено');
+                            }}
                         >
-                            <ChevronDown size={13} />
+                            <ArrowReturnRight size={19} />
                         </button>
                     </div>
-                    {menuOpen && (
-                        <div className="builder-save__menu">
-                            <button onClick={() => void download('yaml')}>
-                                <Download size={16} />
-                                Скачать YAML
+                    <div className="builder-save" ref={menuRef}>
+                        <div className="builder-save__buttons">
+                            <button disabled={isSaving} onClick={() => void save()}>
+                                {isSaving ? 'Сохраняем…' : 'Сохранить'}
                             </button>
-                            <button onClick={() => void download('json')}>
-                                <Download size={16} />
-                                Скачать JSON
+                            <button
+                                aria-label="Варианты сохранения"
+                                aria-expanded={menuOpen}
+                                onClick={() => setMenuOpen(!menuOpen)}
+                            >
+                                <ChevronDown size={13} />
                             </button>
-                            {!project && (
-                                <button
-                                    disabled={!canGenerate || isSaving}
-                                    title={validationStatus}
-                                    onClick={() => {
-                                        setMenuOpen(false);
-                                        void save({ openGeneration: true });
-                                    }}
-                                >
-                                    <Check2 size={16} />
-                                    Сохранить и перейти к генерации
-                                </button>
-                            )}
-                            <p role="status">{validationStatus}</p>
-                            <p>
-                                {view === 'yaml'
-                                    ? 'Для применения YAML откройте вкладку «Конструктор».'
-                                    : 'Черновик автоматически сохраняется в этом браузере.'}
-                            </p>
                         </div>
-                    )}
+                        {menuOpen && (
+                            <div className="builder-save__menu">
+                                <button onClick={() => void download('yaml')}>
+                                    <Download size={16} />
+                                    Скачать YAML
+                                </button>
+                                <button onClick={() => void download('json')}>
+                                    <Download size={16} />
+                                    Скачать JSON
+                                </button>
+                                <p>{conflict ? 'Конфликт версий' : dirty ? 'Есть несохранённые изменения' : 'Проект сохранён'}</p>
+                                <p role="status">{validationStatus}</p>
+                                {view === 'yaml' && (
+                                    <p>Для применения YAML откройте вкладку «Конструктор».</p>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                    <button
+                        type="button"
+                        className="builder-button builder-button--primary builder-header__generation"
+                        disabled={isSaving || !canGenerate}
+                        title={!canGenerate ? validationStatus : undefined}
+                        onClick={() => void save({ openGeneration: true })}
+                    >
+                        Перейти к генерации
+                        <ArrowRight size={15} aria-hidden="true" />
+                    </button>
                 </div>
             </header>
             <div
@@ -947,8 +927,8 @@ function BuilderEditor({
                     </button>
                 </div>
             )}
-            {showConflict && conflict && (
-                <BuilderDialog title="Проект изменился на сервере" onClose={() => setShowConflict(false)}>
+            {conflictAction && conflict && (
+                <BuilderDialog title="Проект изменился на сервере" onClose={() => setConflictAction(null)}>
                     <div className="builder-dialog__body">
                         <p className="builder-hint">
                             Ваши правки остались в редакторе. Вы можете заменить серверную версию своими правками
@@ -958,7 +938,10 @@ function BuilderEditor({
                             <button className="builder-button" onClick={() => openServerVersion(conflict)}>
                                 Открыть версию сервера
                             </button>
-                            <button className="builder-button builder-button--primary" onClick={() => void save({ overwrite: conflict })}>
+                            <button
+                                className="builder-button builder-button--primary"
+                                onClick={() => void save({ overwrite: conflict, openGeneration: conflictAction === 'generation' })}
+                            >
                                 Сохранить мои правки
                             </button>
                         </div>

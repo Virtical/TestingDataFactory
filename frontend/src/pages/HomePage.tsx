@@ -204,7 +204,7 @@ export function HomePage() {
                     </div>
                     {jobError && <p className="create-spec__error" role="alert">{jobError}</p>}
                     {job?.status === 'Succeeded' && job.specificationYaml && (
-                        <SpecificationDraft key={job.jobId} yaml={job.specificationYaml} />
+                        <SpecificationDraft key={job.jobId} jobId={job.jobId} yaml={job.specificationYaml} />
                     )}
 
                     <div className="create-spec__divider">
@@ -269,7 +269,7 @@ export function HomePage() {
     );
 }
 
-function SpecificationDraft({ yaml }: { yaml: string }) {
+function SpecificationDraft({ jobId, yaml }: { jobId: string; yaml: string }) {
     const [copyFeedback, setCopyFeedback] = useState('');
 
     const copyYaml = async () => {
@@ -295,7 +295,11 @@ function SpecificationDraft({ yaml }: { yaml: string }) {
             <div className="create-spec__result-header">
                 <h2 id="specification-draft-title">Черновик спецификации</h2>
                 <div className="create-spec__result-actions">
-                    <Link className="btn btn--outline" to="/builder" state={{ fileName: 'specification.yaml', content: yaml }}>
+                    <Link
+                        className="btn btn--outline"
+                        to={{ pathname: '/builder', search: new URLSearchParams({ job: jobId }).toString() }}
+                        state={{ fileName: 'specification.yaml', content: yaml }}
+                    >
                         Открыть в редакторе
                     </Link>
                     <button type="button" className="btn btn--outline" onClick={() => void copyYaml()}>Скопировать</button>
