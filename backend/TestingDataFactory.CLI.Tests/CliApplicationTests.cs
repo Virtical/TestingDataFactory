@@ -82,7 +82,7 @@ public sealed class CliApplicationTests
     [Test]
     public async Task PlaceholderNeverReportsSuccess()
     {
-        var result = await Run(["generate"]);
+        var result = await Run(["from-prompt", "описание"]);
         Assert.That(result.Code, Is.EqualTo(1));
         Assert.That(result.Error, Does.Contain("пока не реализована"));
     }

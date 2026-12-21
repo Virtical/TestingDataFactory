@@ -21,8 +21,8 @@ internal static class TableGenerator
         var errors = new List<SpecificationDiagnostic>();
         if (options.Mode != GenerationMode.Valid)
             errors.Add(new("UNSUPPORTED_GENERATION_MODE", "Пока поддерживается только режим valid.", "$.generation.mode"));
-        if (options.Output is not (null or CsvOutput))
-            errors.Add(new("UNSUPPORTED_OUTPUT", "Пока поддерживается только вывод CSV или поток строк.", "$.generation.output"));
+        if (options.Output is not (null or CsvOutput or JsonOutput))
+            errors.Add(new("UNSUPPORTED_OUTPUT", "Пока поддерживается только вывод CSV, JSON или поток строк.", "$.generation.output"));
         foreach (var (name, table) in specification.Tables)
         {
             var tablePath = "$.tables['" + name.Replace("'", "\\'") + "']";

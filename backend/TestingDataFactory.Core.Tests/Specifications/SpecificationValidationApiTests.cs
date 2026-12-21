@@ -70,8 +70,9 @@ public class SpecificationValidationApiTests
             """);
         Assert.That(parsed.IsSuccess, Is.True, string.Join("; ", parsed.Diagnostics));
 
-        var unsupportedOutput = parser.ValidateGeneration(parsed.Specification!);
-        Assert.That(unsupportedOutput.Diagnostics.Select(d => d.Code), Is.EqualTo(new[] { "UNSUPPORTED_OUTPUT" }));
+        var jsonOutput = parser.ValidateGeneration(parsed.Specification!);
+        Assert.That(jsonOutput.IsSuccess, Is.True);
+        Assert.That(jsonOutput.Options!.Output, Is.TypeOf<JsonOutput>());
 
         var valid = parser.ValidateGeneration(parsed.Specification!, new GenerationOverrides(Output: new CsvOutput()));
         Assert.That(valid.IsSuccess, Is.True, string.Join("; ", valid.Diagnostics));

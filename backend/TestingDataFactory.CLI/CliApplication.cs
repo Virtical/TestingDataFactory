@@ -43,6 +43,13 @@ internal sealed class CliApplication(CliRootCommandFactory commands, CommonCliOp
                 environment.Error.WriteLine($"Тип ошибки: {inner.GetType().FullName}");
             return ExitCodes.InvalidInput;
         }
+        catch (CliOutputException exception)
+        {
+            environment.Error.WriteLine($"{exception.Path}: {exception.Message}");
+            if (verbose && exception.InnerException is { } inner)
+                environment.Error.WriteLine($"Тип ошибки: {inner.GetType().FullName}");
+            return ExitCodes.Failure;
+        }
         catch (Exception exception)
         {
             // Исключения интеграций могут содержать секреты; их сообщения не выводятся.

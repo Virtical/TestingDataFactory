@@ -24,6 +24,9 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<SpecificationReader>();
         services.AddSingleton<ICommandHandler<CheckRequest, CheckResult>, CheckHandler>();
         services.AddSingleton<CheckResultWriter>();
+        services.AddSingleton<DatasetFileWriter>();
+        services.AddSingleton<ICommandHandler<GenerateRequest, GenerateResult>, GenerateHandler>();
+        services.AddSingleton<GenerateResultWriter>();
         services.AddSingleton<ICliCommand, CheckCommandDefinition>();
         services.AddSingleton<ICliCommand, GenerateCommandDefinition>();
         services.AddSingleton<ICliCommand, ValidateCommandDefinition>();

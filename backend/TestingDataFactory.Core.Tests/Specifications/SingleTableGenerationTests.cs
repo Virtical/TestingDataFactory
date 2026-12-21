@@ -167,7 +167,7 @@ public class SingleTableGenerationTests
     {
         var parsed = Parse("x: { type: integer }");
         Assert.That(parser.Generate(parsed).Diagnostics.Select(d => d.Code), Does.Contain("MISSING_ROW_COUNT"));
-        var result = parser.Generate(parsed, new GenerationOverrides(Rows: new Dictionary<string, int> { ["t"] = 1 }, Mode: GenerationMode.EdgeCases, Output: new JsonOutput()));
+        var result = parser.Generate(parsed, new GenerationOverrides(Rows: new Dictionary<string, int> { ["t"] = 1 }, Mode: GenerationMode.EdgeCases, Output: new SqlOutput(SqlDialect.PostgreSql)));
         Assert.That(result.Diagnostics.Select(d => d.Code), Does.Contain("UNSUPPORTED_GENERATION_MODE"));
         Assert.That(result.Diagnostics.Select(d => d.Code), Does.Contain("UNSUPPORTED_OUTPUT"));
         Assert.That(result.Rows, Is.Null);
