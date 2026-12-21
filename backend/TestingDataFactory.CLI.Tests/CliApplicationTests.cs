@@ -1,5 +1,8 @@
 using System.CommandLine;
 using NUnit.Framework;
+using Microsoft.Extensions.DependencyInjection;
+using TestingDataFactory.CLI.Commands.Check;
+using TestingDataFactory.CLI.Parsing;
 using SpecificationFormat = TestingDataFactory.Core.Specifications.SpecificationFormat;
 
 namespace TestingDataFactory.CLI.Tests;
@@ -57,33 +60,29 @@ public sealed class CliApplicationTests
     }
 
     [Test]
-    public async Task RepeatedRowsAndNegativeSeedReachHandlerUnchanged()
+    public void RepeatedRowsAndNegativeSeedAreParsedUnchanged()
     {
-        var called = false;
-        var result = await Run(["generate", "--seed", "-42", "--rows", "customers=10", "--rows", "products=20"],
-            (parsed, _) =>
-            {
-                called = true;
-                Assert.That(parsed.GetValue<int?>("--seed"), Is.EqualTo(-42));
-                Assert.That(parsed.GetValue<string[]>("--rows"), Is.EqualTo(new[] { "customers=10", "products=20" }));
-                return Task.FromResult(0);
-            });
-        Assert.That(called, Is.True);
-        Assert.That(result.Code, Is.Zero, result.Error);
+        using var provider = CliTestHost.Create(TextWriter.Null, TextWriter.Null);
+        var parsed = provider.GetRequiredService<CliRootCommandFactory>().Create()
+            .Parse(["generate", "--seed", "-42", "--rows", "customers=10", "--rows", "products=20"]);
+        Assert.That(parsed.Errors, Is.Empty);
+        Assert.That(parsed.GetValue<int?>("--seed"), Is.EqualTo(-42));
+        Assert.That(parsed.GetValue<string[]>("--rows"), Is.EqualTo(new[] { "customers=10", "products=20" }));
     }
 
     [TestCase("check")]
     [TestCase("generate")]
-    public async Task SpecificationPathIsOptionalInSyntax(string command)
+    public void SpecificationPathIsOptionalInSyntax(string command)
     {
-        var result = await Run([command], (_, _) => Task.FromResult(0));
-        Assert.That(result.Code, Is.Zero, result.Error);
+        using var provider = CliTestHost.Create(TextWriter.Null, TextWriter.Null);
+        var parsed = provider.GetRequiredService<CliRootCommandFactory>().Create().Parse([command]);
+        Assert.That(parsed.Errors, Is.Empty);
     }
 
     [Test]
     public async Task PlaceholderNeverReportsSuccess()
     {
-        var result = await Run(["check"]);
+        var result = await Run(["generate"]);
         Assert.That(result.Code, Is.EqualTo(1));
         Assert.That(result.Error, Does.Contain("пока не реализована"));
     }
@@ -108,23 +107,23 @@ public sealed class CliApplicationTests
     }
 
     [Test]
-    public async Task VerboseAndConfigAreAvailableBeforeTheCommand()
+    public void VerboseAndConfigAreAvailableBeforeTheCommand()
     {
-        var result = await Run(["--config", "settings.json", "--verbose", "check"], (parsed, _) =>
-        {
-            Assert.That(parsed.GetValue<string>("--config"), Is.EqualTo("settings.json"));
-            Assert.That(parsed.GetValue<bool>("--verbose"), Is.True);
-            return Task.FromResult(0);
-        });
-        Assert.That(result.Code, Is.Zero, result.Error);
+        using var provider = CliTestHost.Create(TextWriter.Null, TextWriter.Null);
+        var parsed = provider.GetRequiredService<CliRootCommandFactory>().Create()
+            .Parse(["--config", "settings.json", "--verbose", "check"]);
+        Assert.That(parsed.Errors, Is.Empty);
+        Assert.That(parsed.GetValue<string>("--config"), Is.EqualTo("settings.json"));
+        Assert.That(parsed.GetValue<bool>("--verbose"), Is.True);
     }
 
     private static async Task<(int Code, string Output, string Error)> Run(string[] args,
-        Func<ParseResult, CancellationToken, Task<int>>? handler = null)
+        Func<CheckRequest, CancellationToken, Task<CheckResult>>? handler = null)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        var code = await new CliApplication(handler).RunAsync(args, output, error);
+        using var provider = CliTestHost.Create(output, error, handler: handler);
+        var code = await provider.GetRequiredService<CliApplication>().RunAsync(args);
         return (code, output.ToString(), error.ToString());
     }
 }
