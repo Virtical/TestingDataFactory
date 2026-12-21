@@ -86,7 +86,7 @@ public sealed class GenerateCommandTests
     [TestCase("--rows", "missing=3")]
     [TestCase("--mode", "anomalies")]
     [TestCase("--format", "sql")]
-    [TestCase("--locale", "en_US")]
+    [TestCase("--locale", "unsupported_locale")]
     [TestCase("--delimiter", "ab")]
     public async Task InvalidOrUnsupportedParametersDoNotCreateOutput(string option, string value)
     {
@@ -137,6 +137,31 @@ public sealed class GenerateCommandTests
         Assert.That(File.Exists(Path.Combine(output, "0001-customers.csv")), Is.False);
         Assert.That(File.ReadAllText(Path.Combine(output, "0002-products.csv")), Is.EqualTo("original"));
         Assert.That(Directory.GetDirectories(output), Is.Empty);
+    }
+
+    [Test]
+    public async Task LocaleFlagMatchesDocumentLocaleAndPreservesExplicitFieldLocale()
+    {
+        var source = """
+            spec_version: '1.0'
+            locale: ru_RU
+            tables:
+              customers:
+                fields:
+                  name: { generator: person.full_name }
+                  explicit: { generator: person.full_name, locale: ru_RU }
+            """;
+        File.WriteAllText(Path.Combine(directory, "shop.yaml"), source);
+        var actual = await Run("generate", "shop.yaml", "--locale", "en_US", "--seed", "42", "--format", "json", "--out", "actual");
+        var localeIndex = source.IndexOf("locale: ru_RU", StringComparison.Ordinal);
+        var changed = source.Remove(localeIndex, "locale: ru_RU".Length).Insert(localeIndex, "locale: en_US");
+        File.WriteAllText(Path.Combine(directory, "expected.yaml"), changed);
+        var expected = await Run("generate", "expected.yaml", "--seed", "42", "--format", "json", "--out", "expected");
+        Assert.That(actual.Code, Is.Zero, actual.Error);
+        Assert.That(expected.Code, Is.Zero, expected.Error);
+        Assert.That(File.ReadAllBytes(Path.Combine(directory, "actual", "dataset.json")),
+            Is.EqualTo(File.ReadAllBytes(Path.Combine(directory, "expected", "dataset.json"))));
+        Assert.That(File.ReadAllText(Path.Combine(directory, "shop.yaml")), Is.EqualTo(source));
     }
 
     private async Task<(int Code, string Output, string Error)> Run(params string[] args)

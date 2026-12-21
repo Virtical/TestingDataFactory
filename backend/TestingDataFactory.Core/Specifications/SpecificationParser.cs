@@ -31,6 +31,14 @@ public sealed class SpecificationParser
     private ValidationResult ValidateCore(ParsedSpecification specification, GenerationOverrides? overrides, bool validateGenerationOptions)
     {
         ArgumentNullException.ThrowIfNull(specification);
+        if (overrides?.Locale is { } locale)
+        {
+            // Повторная подготовка сохраняет происхождение локали: поле -> тип -> документ.
+            // Замена уже унаследованных значений в готовой модели потеряла бы этот приоритет.
+            var reparsed = parser.ParseForValidation(specification.Source, locale);
+            if (!reparsed.IsSuccess) return new(null, null, reparsed.Diagnostics);
+            specification = reparsed.Specification!;
+        }
         var result = parser.Finish(specification.Prepared, Array.Empty<SpecificationDiagnostic>(),
             validateGenerationReferences: validateGenerationOptions && overrides is null);
         if (!result.IsSuccess) return new(null, null, result.Diagnostics);

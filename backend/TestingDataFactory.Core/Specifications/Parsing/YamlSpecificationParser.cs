@@ -45,7 +45,8 @@ internal sealed partial class YamlSpecificationParser
             : new(null, errors.AsReadOnly());
     }
 
-    internal PreparationResult Prepare(string yaml, SpecificationParsePurpose purpose = SpecificationParsePurpose.Generation)
+    internal PreparationResult Prepare(string yaml, SpecificationParsePurpose purpose = SpecificationParsePurpose.Generation,
+        string? localeOverride = null)
     {
         ArgumentNullException.ThrowIfNull(yaml);
         if (!Enum.IsDefined(purpose)) throw new ArgumentOutOfRangeException(nameof(purpose));
@@ -61,7 +62,8 @@ internal sealed partial class YamlSpecificationParser
             var stream = new YamlStream();
             stream.Load(new StringReader(input));
             var root = (YamlMappingNode)stream.Documents[0].RootNode;
-            var defaultLocale = structure.Structure!.Locale;
+            var effectiveStructure = structure.Structure! with { Locale = localeOverride ?? structure.Structure!.Locale };
+            var defaultLocale = effectiveStructure.Locale;
             if (!SemanticGeneratorCatalog.TryResolveLocale(defaultLocale, out _))
                 Error(errors, "UNSUPPORTED_LOCALE", "Локаль не поддерживается библиотекой генерации.", "$.locale", Get(root, "locale") ?? root);
 
@@ -82,7 +84,7 @@ internal sealed partial class YamlSpecificationParser
                 if (name is not null && table is not null) parsedTables.Add(name, table);
             }
 
-            var prepared = new PreparedSpecification(structure.Structure!, new ReadOnlyDictionary<string, TypeDefinition>(types),
+            var prepared = new PreparedSpecification(effectiveStructure, new ReadOnlyDictionary<string, TypeDefinition>(types),
                 new ReadOnlyDictionary<string, TableDefinition>(parsedTables),
                 new ReadOnlyDictionary<(string Table, string Field), YamlMappingNode>(references), tables,
                 validationOnly ? null : Get(root, "generation"));

@@ -24,4 +24,4 @@ public sealed record GenerationOptions(int? Seed, RowCounts Rows, GenerationMode
 
 /// <summary>Параметры интерфейса или CLI, заменяющие значения спецификации.</summary>
 public sealed record GenerationOverrides(int? Seed = null, IReadOnlyDictionary<string, int>? Rows = null,
-    GenerationMode? Mode = null, GenerationOutput? Output = null);
+    GenerationMode? Mode = null, GenerationOutput? Output = null, string? Locale = null);

@@ -14,8 +14,6 @@ internal sealed class GenerateHandler(SpecificationReader reader, SpecificationP
         var parsed = parser.Parse(source.Yaml);
         if (!parsed.IsSuccess) return new(source.Path, source.AutomaticallySelected, null, [], parsed.Diagnostics);
         var parameters = request.Parameters;
-        if (parameters.Locale is not null)
-            throw new CliInputException("--locale", "Переопределение локали пока не поддерживается ядром. Задайте locale в YAML.");
         var originalOutput = parsed.Specification!.Generation?.Output;
         var format = parameters.Format ?? (originalOutput switch { JsonOutput => "json", SqlOutput => "sql", _ => "csv" });
         if (format != "csv" && parameters.Delimiter is not null)
@@ -27,7 +25,7 @@ internal sealed class GenerateHandler(SpecificationReader reader, SpecificationP
         GenerationOutput output = format == "json" ? new JsonOutput()
             : new CsvOutput(parameters.Delimiter ?? (originalOutput as CsvOutput)?.Delimiter ?? ',');
         var rows = new Dictionary<string, int>(parameters.Rows, StringComparer.Ordinal);
-        var overrides = new GenerationOverrides(parameters.Seed, rows, parameters.Mode, output);
+        var overrides = new GenerationOverrides(parameters.Seed, rows, parameters.Mode, output, parameters.Locale);
         var validation = parser.ValidateGenerationOptions(parsed.Specification!, overrides);
         if (!validation.IsSuccess) return new(source.Path, source.AutomaticallySelected, null, [], validation.Diagnostics);
         foreach (var (name, table) in validation.Specification!.Tables)

@@ -6,15 +6,15 @@ namespace TestingDataFactory.Core.Specifications.Parsing;
 
 internal sealed partial class YamlSpecificationParser
 {
-    internal ParseResult ParseForValidation(string yaml)
+    internal ParseResult ParseForValidation(string yaml, string? localeOverride = null)
     {
-        var preparation = Prepare(yaml);
+        var preparation = Prepare(yaml, localeOverride: localeOverride);
         if (preparation.Specification is not { } prepared) return new(null, preparation.Diagnostics);
         var errors = new List<SpecificationDiagnostic>(preparation.Diagnostics);
         CheckExpressionSyntax(prepared, errors);
         var generation = ReadGeneration(prepared.GenerationNode, prepared.Tables, errors, validateReferences: false);
         return errors.Count == 0
-            ? new(new ParsedSpecification(prepared, generation), errors.AsReadOnly())
+            ? new(new ParsedSpecification(prepared, generation, yaml), errors.AsReadOnly())
             : new(null, errors.AsReadOnly());
     }
 
