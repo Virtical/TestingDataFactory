@@ -4,10 +4,12 @@ using System.CommandLine.Invocation;
 using System.Globalization;
 using TestingDataFactory.CLI.Infrastructure;
 using TestingDataFactory.CLI.Parsing;
+using TestingDataFactory.CLI.Configuration;
 
 namespace TestingDataFactory.CLI;
 
-internal sealed class CliApplication(CliRootCommandFactory commands, CommonCliOptions options, CliEnvironment environment)
+internal sealed class CliApplication(CliRootCommandFactory commands, CommonCliOptions options, CliEnvironment environment,
+    CliConfiguration configuration)
 {
     public async Task<int> RunAsync(string[] args, CancellationToken cancellationToken = default)
     {
@@ -26,6 +28,8 @@ internal sealed class CliApplication(CliRootCommandFactory commands, CommonCliOp
                 return ExitCodes.InvalidInput;
             }
             cancellationToken.ThrowIfCancellationRequested();
+            if (parsed.Action is not HelpAction && parsed.CommandResult.Command != root)
+                configuration.Load(parsed.GetValue(options.Config));
             return await parsed.InvokeAsync(new InvocationConfiguration
             {
                 Output = environment.Output, Error = environment.Error, EnableDefaultExceptionHandler = false

@@ -11,6 +11,8 @@
     <ItemGroup>
         <PackageReference Include="System.CommandLine" Version="3.0.1" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.13" />
+        <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.14" />
+        <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.14" />
         <ProjectReference Include="../TestingDataFactory.Core/TestingDataFactory.Core.csproj" />
         <InternalsVisibleTo Include="TestingDataFactory.CLI.Tests" />
     </ItemGroup>

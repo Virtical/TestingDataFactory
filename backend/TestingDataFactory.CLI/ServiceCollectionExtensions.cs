@@ -9,6 +9,7 @@ using TestingDataFactory.CLI.Infrastructure;
 using TestingDataFactory.CLI.Parsing;
 using TestingDataFactory.CLI.Presentation;
 using TestingDataFactory.Core.Specifications;
+using TestingDataFactory.CLI.Configuration;
 
 namespace TestingDataFactory.CLI;
 
@@ -17,6 +18,7 @@ internal static class ServiceCollectionExtensions
     public static IServiceCollection AddDataForgeCli(this IServiceCollection services, CliEnvironment environment)
     {
         services.AddSingleton(environment);
+        services.AddSingleton<CliConfiguration>();
         services.AddSingleton<CommonCliOptions>();
         services.AddSingleton<CliApplication>();
         services.AddSingleton<CliRootCommandFactory>();
