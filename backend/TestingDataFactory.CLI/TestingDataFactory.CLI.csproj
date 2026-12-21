@@ -5,6 +5,13 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
+        <AssemblyName>dataforge</AssemblyName>
     </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="System.CommandLine" Version="3.0.1" />
+        <ProjectReference Include="../TestingDataFactory.Core/TestingDataFactory.Core.csproj" />
+        <InternalsVisibleTo Include="TestingDataFactory.CLI.Tests" />
+    </ItemGroup>
 
 </Project>

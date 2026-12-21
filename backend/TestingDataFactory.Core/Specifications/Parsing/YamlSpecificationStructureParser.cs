@@ -111,9 +111,9 @@ internal sealed class YamlSpecificationStructureParser
             else if (key.Value == "spec_version")
             {
                 if (value is not Scalar scalar || scalar.Style is not (ScalarStyle.SingleQuoted or ScalarStyle.DoubleQuoted))
-                    errors.Add(Diagnostic("INVALID_VERSION", "Версия должна быть строкой в кавычках, например '1.0'.", path, value));
-                else if (scalar.Value != "1.0")
-                    errors.Add(Diagnostic("UNSUPPORTED_VERSION", "Поддерживается только версия '1.0'.", path, value));
+                    errors.Add(Diagnostic("INVALID_VERSION", $"Версия должна быть строкой в кавычках, например '{SpecificationFormat.CurrentVersion}'.", path, value));
+                else if (scalar.Value != SpecificationFormat.CurrentVersion)
+                    errors.Add(Diagnostic("UNSUPPORTED_VERSION", $"Поддерживается только версия '{SpecificationFormat.CurrentVersion}'.", path, value));
                 else version = scalar.Value;
             }
             else if (key.Value == "locale")

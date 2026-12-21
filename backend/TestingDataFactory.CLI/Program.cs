@@ -1,3 +1,3 @@
-﻿// See https://aka.ms/new-console-template for more information
+using TestingDataFactory.CLI;
 
-Console.WriteLine("Hello, World!");
+return await new CliApplication().RunAsync(args, Console.Out, Console.Error);
