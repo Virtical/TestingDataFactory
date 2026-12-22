@@ -10,6 +10,7 @@ using TestingDataFactory.CLI.Parsing;
 using TestingDataFactory.CLI.Presentation;
 using TestingDataFactory.Core.Specifications;
 using TestingDataFactory.CLI.Configuration;
+using TestingDataFactory.Core.SchemaImport;
 
 namespace TestingDataFactory.CLI;
 
@@ -29,6 +30,11 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<DatasetFileWriter>();
         services.AddSingleton<ICommandHandler<GenerateRequest, GenerateResult>, GenerateHandler>();
         services.AddSingleton<GenerateResultWriter>();
+        services.AddSingleton<IDatabaseSchemaReader, PostgresSchemaReader>();
+        services.AddSingleton<PostgresSpecificationImporter>();
+        services.AddSingleton<AtomicTextFileWriter>();
+        services.AddSingleton<ICommandHandler<ImportSchemaRequest, ImportSchemaResult>, ImportSchemaHandler>();
+        services.AddSingleton<ImportSchemaResultWriter>();
         services.AddSingleton<ICliCommand, CheckCommandDefinition>();
         services.AddSingleton<ICliCommand, GenerateCommandDefinition>();
         services.AddSingleton<ICliCommand, ValidateCommandDefinition>();
