@@ -2,11 +2,11 @@ using System.ClientModel;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
-using TestingDataFactory.Worker.Configuration;
+using TestingDataFactory.SpecificationGeneration.Configuration;
 
-namespace TestingDataFactory.Worker.Specifications.Model;
+namespace TestingDataFactory.SpecificationGeneration.Model;
 
-internal sealed class DeepSeekSpecificationModelClient(
+public sealed class OpenAiCompatibleSpecificationModelClient(
     IChatClient chatClient,
     IOptions<ModelClientOptions> options) : ISpecificationModelClient
 {
@@ -35,7 +35,7 @@ internal sealed class DeepSeekSpecificationModelClient(
                 new ChatOptions
                 {
                     MaxOutputTokens = settings.MaxOutputTokens,
-                    Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None }
+                    Reasoning = settings.UseReasoningEffort ? new ReasoningOptions { Effort = ReasoningEffort.None } : null
                 },
                 cancellationToken);
 

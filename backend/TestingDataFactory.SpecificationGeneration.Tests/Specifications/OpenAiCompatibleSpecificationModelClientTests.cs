@@ -1,13 +1,13 @@
+using TestingDataFactory.SpecificationGeneration.Configuration;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using NUnit.Framework;
-using TestingDataFactory.Worker.Configuration;
-using TestingDataFactory.Worker.Specifications.Model;
+using TestingDataFactory.SpecificationGeneration.Model;
 
-namespace TestingDataFactory.Worker.Tests.Specifications;
+namespace TestingDataFactory.SpecificationGeneration.Tests.Specifications;
 
 [TestFixture]
-public sealed class DeepSeekSpecificationModelClientTests
+public sealed class OpenAiCompatibleSpecificationModelClientTests
 {
     [Test]
     public async Task GenerateAsync_SendsSystemAndUserMessagesAndReturnsResponseText()
@@ -18,7 +18,7 @@ public sealed class DeepSeekSpecificationModelClientTests
             SystemPrompt = "Return YAML only.",
             MaxOutputTokens = 1234
         };
-        var sut = new DeepSeekSpecificationModelClient(chatClient, Options.Create(settings));
+        var sut = new OpenAiCompatibleSpecificationModelClient(chatClient, Options.Create(settings));
 
         var result = await sut.GenerateAsync("Create a customer table.", CancellationToken.None);
 
@@ -36,7 +36,7 @@ public sealed class DeepSeekSpecificationModelClientTests
     public void GenerateAsync_MapsNetworkFailureToTransientModelException()
     {
         var chatClient = new FakeChatClient { ExceptionToThrow = new HttpRequestException("sensitive provider detail") };
-        var sut = new DeepSeekSpecificationModelClient(chatClient, Options.Create(new ModelClientOptions()));
+        var sut = new OpenAiCompatibleSpecificationModelClient(chatClient, Options.Create(new ModelClientOptions()));
 
         var exception = Assert.ThrowsAsync<TransientModelException>(
             () => sut.GenerateAsync("prompt", CancellationToken.None));
@@ -48,7 +48,7 @@ public sealed class DeepSeekSpecificationModelClientTests
     public async Task GenerateAsync_SendsPreviousYamlAndDiagnosticsForCorrection()
     {
         var chatClient = new FakeChatClient();
-        var client = new DeepSeekSpecificationModelClient(chatClient, Options.Create(new ModelClientOptions()));
+        var client = new OpenAiCompatibleSpecificationModelClient(chatClient, Options.Create(new ModelClientOptions()));
         var correction = new SpecificationCorrection("broken yaml",
             [new("UNSUPPORTED_PARAMETER", "Unknown key", "$.tables.users")
                 { AllowedKeys = new[] { "fields" } }]);

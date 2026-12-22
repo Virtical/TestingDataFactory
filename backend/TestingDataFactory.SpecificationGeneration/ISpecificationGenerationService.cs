@@ -1,6 +1,6 @@
-namespace TestingDataFactory.Worker.Specifications;
+namespace TestingDataFactory.SpecificationGeneration;
 
-internal interface ISpecificationGenerationService
+public interface ISpecificationGenerationService
 {
     Task<SpecificationGenerationResult> GenerateAsync(string prompt, CancellationToken cancellationToken);
 }

@@ -7,6 +7,7 @@ ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 COPY ["backend/TestingDataFactory.Contracts/TestingDataFactory.Contracts.csproj", "backend/TestingDataFactory.Contracts/"]
 COPY ["backend/TestingDataFactory.Core/TestingDataFactory.Core.csproj", "backend/TestingDataFactory.Core/"]
+COPY ["backend/TestingDataFactory.SpecificationGeneration/TestingDataFactory.SpecificationGeneration.csproj", "backend/TestingDataFactory.SpecificationGeneration/"]
 COPY ["backend/TestingDataFactory.Worker/TestingDataFactory.Worker.csproj", "backend/TestingDataFactory.Worker/"]
 RUN dotnet restore "backend/TestingDataFactory.Worker/TestingDataFactory.Worker.csproj"
 COPY . .

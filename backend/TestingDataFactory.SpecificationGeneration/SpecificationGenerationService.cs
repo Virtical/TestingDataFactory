@@ -1,13 +1,13 @@
 using Microsoft.Extensions.Options;
 using TestingDataFactory.Contracts;
-using TestingDataFactory.Worker.Configuration;
-using TestingDataFactory.Worker.Specifications.Extraction;
-using TestingDataFactory.Worker.Specifications.Model;
-using TestingDataFactory.Worker.Specifications.Validation;
+using TestingDataFactory.SpecificationGeneration.Configuration;
+using TestingDataFactory.SpecificationGeneration.Extraction;
+using TestingDataFactory.SpecificationGeneration.Model;
+using TestingDataFactory.SpecificationGeneration.Validation;
 
-namespace TestingDataFactory.Worker.Specifications;
+namespace TestingDataFactory.SpecificationGeneration;
 
-internal sealed class SpecificationGenerationService(
+public sealed class SpecificationGenerationService(
     ISpecificationModelClient modelClient,
     ISpecificationResponseExtractor responseExtractor,
     ISpecificationValidator validator,

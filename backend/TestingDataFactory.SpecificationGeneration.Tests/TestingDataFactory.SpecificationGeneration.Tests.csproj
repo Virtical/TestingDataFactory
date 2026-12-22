@@ -11,8 +11,12 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.5.1" />
     <PackageReference Include="NUnit" Version="4.5.1" />
     <PackageReference Include="NUnit3TestAdapter" Version="5.2.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="10.0.14" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../TestingDataFactory.Worker/TestingDataFactory.Worker.csproj" />
+    <ProjectReference Include="../TestingDataFactory.SpecificationGeneration/TestingDataFactory.SpecificationGeneration.csproj" />
   </ItemGroup>
 </Project>

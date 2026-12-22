@@ -1,4 +1,4 @@
-namespace TestingDataFactory.Worker.Specifications.Model;
+namespace TestingDataFactory.SpecificationGeneration.Model;
 
 public interface ISpecificationModelClient
 {

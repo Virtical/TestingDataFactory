@@ -1,9 +1,9 @@
 using TestingDataFactory.Core.Specifications;
 using TestingDataFactory.Core.Specifications.Diagnostics;
 
-namespace TestingDataFactory.Worker.Specifications.Validation;
+namespace TestingDataFactory.SpecificationGeneration.Validation;
 
-internal sealed class CoreSpecificationValidator : ISpecificationValidator
+public sealed class CoreSpecificationValidator : ISpecificationValidator
 {
     public Task<IReadOnlyList<SpecificationDiagnostic>> ValidateAsync(string yaml, CancellationToken cancellationToken)
     {

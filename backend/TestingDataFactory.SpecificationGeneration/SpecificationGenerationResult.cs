@@ -1,6 +1,6 @@
-namespace TestingDataFactory.Worker.Specifications;
+namespace TestingDataFactory.SpecificationGeneration;
 
-internal abstract record SpecificationGenerationResult
+public abstract record SpecificationGenerationResult
 {
     private SpecificationGenerationResult() { }
 

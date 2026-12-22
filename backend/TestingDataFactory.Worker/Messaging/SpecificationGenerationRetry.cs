@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using MassTransit;
-using TestingDataFactory.Worker.Specifications.Model;
+using TestingDataFactory.SpecificationGeneration.Model;
 
 namespace TestingDataFactory.Worker.Messaging;
 

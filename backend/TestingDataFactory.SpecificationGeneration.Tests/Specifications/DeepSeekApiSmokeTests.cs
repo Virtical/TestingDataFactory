@@ -1,14 +1,14 @@
+using TestingDataFactory.SpecificationGeneration.Configuration;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using NUnit.Framework;
-using TestingDataFactory.Worker.Configuration;
-using TestingDataFactory.Worker.Specifications;
-using TestingDataFactory.Worker.Specifications.Extraction;
-using TestingDataFactory.Worker.Specifications.Model;
-using TestingDataFactory.Worker.Specifications.Validation;
+using TestingDataFactory.SpecificationGeneration;
+using TestingDataFactory.SpecificationGeneration.Extraction;
+using TestingDataFactory.SpecificationGeneration.Model;
+using TestingDataFactory.SpecificationGeneration.Validation;
 
-namespace TestingDataFactory.Worker.Tests.Specifications;
+namespace TestingDataFactory.SpecificationGeneration.Tests.Specifications;
 
 [TestFixture]
 public sealed class DeepSeekApiSmokeTests
@@ -20,7 +20,7 @@ public sealed class DeepSeekApiSmokeTests
     {
         var configuration = new ConfigurationBuilder()
             .AddJsonFile("appsettings.json", optional: true)
-            .AddUserSecrets<ModelClientOptions>(optional: true)
+            .AddUserSecrets<DeepSeekApiSmokeTests>(optional: true)
             .AddEnvironmentVariables()
             .Build();
 
@@ -57,7 +57,7 @@ public sealed class DeepSeekApiSmokeTests
             - верни только YAML без Markdown-ограждений и пояснений.
             """;
 
-        var modelClient = new DeepSeekSpecificationModelClient(
+        var modelClient = new OpenAiCompatibleSpecificationModelClient(
             CreateChatClient(),
             Options.Create(modelOptions));
         var generationService = new SpecificationGenerationService(

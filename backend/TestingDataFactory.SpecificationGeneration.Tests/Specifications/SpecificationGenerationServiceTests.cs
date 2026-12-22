@@ -1,13 +1,13 @@
+using TestingDataFactory.SpecificationGeneration.Configuration;
 using Microsoft.Extensions.Options;
 using NUnit.Framework;
 using TestingDataFactory.Contracts;
-using TestingDataFactory.Worker.Configuration;
-using TestingDataFactory.Worker.Specifications;
-using TestingDataFactory.Worker.Specifications.Extraction;
-using TestingDataFactory.Worker.Specifications.Model;
-using TestingDataFactory.Worker.Specifications.Validation;
+using TestingDataFactory.SpecificationGeneration;
+using TestingDataFactory.SpecificationGeneration.Extraction;
+using TestingDataFactory.SpecificationGeneration.Model;
+using TestingDataFactory.SpecificationGeneration.Validation;
 
-namespace TestingDataFactory.Worker.Tests.Specifications;
+namespace TestingDataFactory.SpecificationGeneration.Tests.Specifications;
 
 [TestFixture]
 public sealed class SpecificationGenerationServiceTests

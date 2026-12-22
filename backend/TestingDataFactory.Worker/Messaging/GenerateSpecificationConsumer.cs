@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using MassTransit;
 using TestingDataFactory.Contracts;
-using TestingDataFactory.Worker.Specifications;
-using TestingDataFactory.Worker.Specifications.Model;
+using TestingDataFactory.SpecificationGeneration;
+using TestingDataFactory.SpecificationGeneration.Model;
 
 namespace TestingDataFactory.Worker.Messaging;
 

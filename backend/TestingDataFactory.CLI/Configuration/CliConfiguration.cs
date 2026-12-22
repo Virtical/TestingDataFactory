@@ -7,6 +7,7 @@ namespace TestingDataFactory.CLI.Configuration;
 internal sealed class CliConfiguration(CliEnvironment environment) : IDisposable
 {
     private IConfigurationRoot? current;
+    public string? SourcePath { get; private set; }
 
     public IConfiguration Values => current ?? throw new InvalidOperationException("Настройки ещё не загружены.");
 
@@ -25,6 +26,7 @@ internal sealed class CliConfiguration(CliEnvironment environment) : IDisposable
             {
                 using var stream = File.OpenRead(path);
                 current = builder.AddJsonStream(stream).AddEnvironmentVariables("DATAFORGE_").Build();
+                SourcePath = path;
             }
             else current = builder.AddEnvironmentVariables("DATAFORGE_").Build();
         }
@@ -46,5 +48,6 @@ internal sealed class CliConfiguration(CliEnvironment environment) : IDisposable
     {
         (current as IDisposable)?.Dispose();
         current = null;
+        SourcePath = null;
     }
 }

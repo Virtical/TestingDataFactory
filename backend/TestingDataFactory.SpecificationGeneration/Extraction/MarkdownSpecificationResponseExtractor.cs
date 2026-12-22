@@ -1,6 +1,6 @@
-namespace TestingDataFactory.Worker.Specifications.Extraction;
+namespace TestingDataFactory.SpecificationGeneration.Extraction;
 
-internal sealed class MarkdownSpecificationResponseExtractor : ISpecificationResponseExtractor
+public sealed class MarkdownSpecificationResponseExtractor : ISpecificationResponseExtractor
 {
     private const string MarkdownFence = "```";
     private const string YamlFence = MarkdownFence + "yaml";

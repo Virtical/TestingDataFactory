@@ -1,3 +1,4 @@
+using TestingDataFactory.SpecificationGeneration.Configuration;
 using MassTransit;
 using Microsoft.Extensions.AI;
 using OpenAI;
@@ -10,10 +11,10 @@ using Microsoft.Extensions.Options;
 using TestingDataFactory.Worker.Configuration;
 using TestingDataFactory.Contracts;
 using TestingDataFactory.Worker.Data;
-using TestingDataFactory.Worker.Specifications;
-using TestingDataFactory.Worker.Specifications.Extraction;
-using TestingDataFactory.Worker.Specifications.Model;
-using TestingDataFactory.Worker.Specifications.Validation;
+using TestingDataFactory.SpecificationGeneration;
+using TestingDataFactory.SpecificationGeneration.Extraction;
+using TestingDataFactory.SpecificationGeneration.Model;
+using TestingDataFactory.SpecificationGeneration.Validation;
 
 namespace TestingDataFactory.Worker.Messaging;
 
@@ -50,14 +51,14 @@ public static class ServiceCollectionExtensions
                 "ModelClient BaseUrl must be an absolute HTTPS URI.")
             .Validate(options => !string.IsNullOrWhiteSpace(options.Model),
                 "ModelClient Model is required.")
-            .Validate(options => options.MaxCorrectionAttempts is >= 0 and <= 5,
-                "ModelClient MaxCorrectionAttempts must be between zero and five.")
+            .Validate(options => options.MaxCorrectionAttempts is >= 0 && options.MaxCorrectionAttempts <= ModelClientOptions.MaxAllowedCorrectionAttempts,
+                $"ModelClient MaxCorrectionAttempts must be between zero and {ModelClientOptions.MaxAllowedCorrectionAttempts}.")
             .Validate(options => !string.IsNullOrWhiteSpace(options.SystemPrompt), "ModelClient SystemPrompt is required.")
             .Validate(options => options.MaxOutputTokens is > 0 and <= 393216,
                 "ModelClient MaxOutputTokens must be between 1 and 393216.")
             .Validate(options => options.RequestTimeout > TimeSpan.Zero
-                && options.RequestTimeout <= TimeSpan.FromMinutes(5),
-                "ModelClient RequestTimeout must be greater than zero and at most five minutes.")
+                && options.RequestTimeout <= ModelClientOptions.MaxAllowedRequestTimeout,
+                $"ModelClient RequestTimeout must be greater than zero and at most {ModelClientOptions.MaxAllowedRequestTimeout.TotalMinutes} minutes.")
             .ValidateOnStart();
 
         services.Configure<MassTransitHostOptions>(options =>
@@ -86,7 +87,7 @@ public static class ServiceCollectionExtensions
 
                 return client.AsIChatClient();
             });
-            services.TryAddScoped<ISpecificationModelClient, DeepSeekSpecificationModelClient>();
+            services.TryAddScoped<ISpecificationModelClient, OpenAiCompatibleSpecificationModelClient>();
         }
         services.TryAddSingleton<ISpecificationResponseExtractor, MarkdownSpecificationResponseExtractor>();
         services.TryAddSingleton<ISpecificationValidator, CoreSpecificationValidator>();

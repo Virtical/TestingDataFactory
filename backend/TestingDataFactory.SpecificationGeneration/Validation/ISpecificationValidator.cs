@@ -1,6 +1,6 @@
 using TestingDataFactory.Core.Specifications.Diagnostics;
 
-namespace TestingDataFactory.Worker.Specifications.Validation;
+namespace TestingDataFactory.SpecificationGeneration.Validation;
 
 public interface ISpecificationValidator
 {

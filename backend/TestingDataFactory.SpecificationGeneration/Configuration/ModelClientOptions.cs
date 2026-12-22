@@ -1,10 +1,13 @@
-namespace TestingDataFactory.Worker.Configuration;
+namespace TestingDataFactory.SpecificationGeneration.Configuration;
 
-internal sealed class ModelClientOptions
+public sealed class ModelClientOptions
 {
     public const string SectionName = "ModelClient";
+    public const int MaxAllowedCorrectionAttempts = 5;
+    public static readonly TimeSpan MaxAllowedRequestTimeout = TimeSpan.FromMinutes(5);
 
     public string ApiKey { get; set; } = string.Empty;
+    public bool UseReasoningEffort { get; set; } = true;
     public string BaseUrl { get; set; } = "https://api.deepseek.com";
     public string Model { get; set; } = "deepseek-flash";
     public string SystemPrompt { get; set; } = """

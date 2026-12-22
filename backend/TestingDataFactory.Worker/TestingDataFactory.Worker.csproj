@@ -26,6 +26,7 @@
     <ItemGroup>
         <ProjectReference Include="..\TestingDataFactory.Contracts\TestingDataFactory.Contracts.csproj" />
         <ProjectReference Include="..\TestingDataFactory.Core\TestingDataFactory.Core.csproj" />
+        <ProjectReference Include="../TestingDataFactory.SpecificationGeneration/TestingDataFactory.SpecificationGeneration.csproj" />
     </ItemGroup>
 
     <ItemGroup>

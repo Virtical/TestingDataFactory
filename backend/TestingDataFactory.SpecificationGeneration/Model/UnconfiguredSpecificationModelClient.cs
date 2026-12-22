@@ -1,6 +1,6 @@
-namespace TestingDataFactory.Worker.Specifications.Model;
+namespace TestingDataFactory.SpecificationGeneration.Model;
 
-internal sealed class UnconfiguredSpecificationModelClient : ISpecificationModelClient
+public sealed class UnconfiguredSpecificationModelClient : ISpecificationModelClient
 {
     public Task<string> GenerateAsync(string prompt, CancellationToken cancellationToken, SpecificationCorrection? correction = null)
     {

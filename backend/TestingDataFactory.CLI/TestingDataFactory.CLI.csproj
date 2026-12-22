@@ -14,6 +14,7 @@
         <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.14" />
         <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.14" />
         <ProjectReference Include="../TestingDataFactory.Core/TestingDataFactory.Core.csproj" />
+        <ProjectReference Include="../TestingDataFactory.SpecificationGeneration/TestingDataFactory.SpecificationGeneration.csproj" />
         <InternalsVisibleTo Include="TestingDataFactory.CLI.Tests" />
     </ItemGroup>
 

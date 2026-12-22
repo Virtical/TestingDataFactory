@@ -10,6 +10,8 @@ using TestingDataFactory.CLI.Parsing;
 using TestingDataFactory.CLI.Presentation;
 using TestingDataFactory.Core.Specifications;
 using TestingDataFactory.CLI.Configuration;
+using TestingDataFactory.SpecificationGeneration.Extraction;
+using TestingDataFactory.SpecificationGeneration.Validation;
 
 namespace TestingDataFactory.CLI;
 
@@ -29,6 +31,14 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<DatasetFileWriter>();
         services.AddSingleton<ICommandHandler<GenerateRequest, GenerateResult>, GenerateHandler>();
         services.AddSingleton<GenerateResultWriter>();
+        services.AddSingleton<AtomicTextFileWriter>();
+        services.AddSingleton<PromptModelSettingsResolver>();
+        services.AddSingleton<ISpecificationResponseExtractor, MarkdownSpecificationResponseExtractor>();
+        services.AddSingleton<ISpecificationValidator, CoreSpecificationValidator>();
+        services.AddSingleton<IPromptSpecificationGenerator, PromptSpecificationGenerator>();
+        services.AddSingleton<IRemoteModelNotice, RemoteModelNotice>();
+        services.AddSingleton<ICommandHandler<FromPromptRequest, FromPromptResult>, FromPromptHandler>();
+        services.AddSingleton<FromPromptResultWriter>();
         services.AddSingleton<ICliCommand, CheckCommandDefinition>();
         services.AddSingleton<ICliCommand, GenerateCommandDefinition>();
         services.AddSingleton<ICliCommand, ValidateCommandDefinition>();

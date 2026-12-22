@@ -1,4 +1,4 @@
-namespace TestingDataFactory.Worker.Specifications.Extraction;
+namespace TestingDataFactory.SpecificationGeneration.Extraction;
 
 public interface ISpecificationResponseExtractor
 {
