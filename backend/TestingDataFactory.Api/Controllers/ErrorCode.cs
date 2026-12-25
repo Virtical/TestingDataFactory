@@ -20,6 +20,8 @@ public enum ErrorCode
     InvalidCredentials = 12,
     [JsonStringEnumMemberName("SPECIFICATION_JOB_NOT_FOUND")]
     SpecificationJobNotFound = 20,
+    [JsonStringEnumMemberName("ENUM_SUGGESTIONS_UNAVAILABLE")]
+    EnumSuggestionsUnavailable = 21,
     [JsonStringEnumMemberName("PROJECT_NOT_FOUND")]
     ProjectNotFound = 30,
     [JsonStringEnumMemberName("PROJECT_REVISION_CONFLICT")]

@@ -8,6 +8,7 @@ import {
     baseType,
     effectiveFieldType,
     fieldGenerator,
+    isIntegerPrimary,
     newReference,
     updateField,
     updateTable,
@@ -18,6 +19,7 @@ import {
     type Selection,
 } from '../../lib/builderModel';
 import { Checkbox, Control, NumberInput, Select, Tabs } from './BuilderControls';
+import { EnumEditor } from './EnumEditor';
 
 type Props = {
     doc: BuilderDocument;
@@ -114,6 +116,7 @@ export function BuilderInspector({
     };
     const ref = field?.reference;
     const generator = field ? fieldGenerator(field) : '';
+    const integerPrimary = field && isIntegerPrimary(doc, field);
     const generatorExample = Object.hasOwn(GENERATOR_EXAMPLES, generator) ? GENERATOR_EXAMPLES[generator] : undefined;
     const targetTable = doc.tables.find(item => item.id === ref?.tableId);
     const targetField = targetTable?.fields.find(item => item.id === ref?.fieldId);
@@ -423,7 +426,23 @@ export function BuilderInspector({
                     )}
                     {!generator && ['int', 'decimal'].includes(baseType(doc, field.type)) && (
                         <section className="builder-inspector__section">
-                            {!field.derived && (
+                            {integerPrimary ? (
+                                <>
+                                    <Control label="Начальное значение" stacked>
+                                        <NumberInput
+                                            value={field.min}
+                                            step={1}
+                                            placeholder="1"
+                                            onChange={value => patchField({ min: value })}
+                                        />
+                                    </Control>
+                                    <p className="builder-hint">
+                                        {field.max !== undefined || field.distribution || field.nullRate
+                                            ? 'Дополнительные ограничения этого ключа можно изменить в YAML.'
+                                            : 'Значения уникальны и увеличиваются на 1 с каждой строкой.'}
+                                    </p>
+                                </>
+                            ) : !field.derived && (
                                 <div className="builder-control-pair">
                                     <Control
                                         label="Минимум"
@@ -444,6 +463,13 @@ export function BuilderInspector({
                                         />
                                     </Control>
                                 </div>
+                            )}
+                            {!field.derived && !field.primary && field.unique && !ref &&
+                                baseType(doc, field.type) === 'int' && field.max === undefined && (
+                                <p className="builder-hint">
+                                    Без максимума диапазон начинается с {field.min ?? 1} и
+                                    содержит столько значений, сколько строк в таблице.
+                                </p>
                             )}
                             {baseType(doc, field.type) === 'decimal' && (
                                 <div className="builder-control-pair">
@@ -488,34 +514,35 @@ export function BuilderInspector({
                             >
                                 Первичный ключ
                             </Checkbox>
-                            <Checkbox
-                                checked={field.unique}
-                                onChange={value => patchField({ unique: value })}
-                            >
-                                Уникальное
-                            </Checkbox>
+                            {!integerPrimary && (
+                                <Checkbox
+                                    checked={field.unique}
+                                    onChange={value => patchField({ unique: value })}
+                                >
+                                    Уникальное
+                                </Checkbox>
+                            )}
                             <Checkbox
                                 checked={field.pii}
                                 onChange={value => patchField({ pii: value })}
                             >
                                 PII (чувствительные данные)
                             </Checkbox>
-                            <Control
-                                label="Доля NULL, %"
-                                stacked
-                            >
-                                <NumberInput
-                                    value={field.nullRate}
-                                    min={0}
-                                    max={100}
-                                    onChange={value => patchField({ nullRate: value ?? 0 })}
-                                />
-                            </Control>
+                            {!integerPrimary && (
+                                <Control label="Доля NULL, %" stacked>
+                                    <NumberInput
+                                        value={field.nullRate}
+                                        min={0}
+                                        max={100}
+                                        onChange={value => patchField({ nullRate: value ?? 0 })}
+                                    />
+                                </Control>
+                            )}
                         </section>
                     )}
                     {!field.derived && tab === 'Основные' && (
                         <section className="builder-inspector__section">
-                            {!generator && ['int', 'decimal'].includes(baseType(doc, field.type)) && (
+                            {!integerPrimary && !generator && ['int', 'decimal'].includes(baseType(doc, field.type)) && (
                                 <>
                                     <Control
                                         label="Распределение"
@@ -706,26 +733,13 @@ export function BuilderInspector({
                         </Select>
                     </Control>
                     {customType.base === 'enum' && (
-                        <Control
-                            label="Значения через запятую"
-                            stacked
-                        >
-                            <textarea
-                                rows={4}
-                                value={customType.values}
-                                placeholder="new, processing, completed"
-                                onChange={event =>
-                                    onChange({
-                                        ...doc,
-                                        types: doc.types.map(item =>
-                                            item.id === customType.id
-                                                ? { ...item, values: event.target.value }
-                                                : item,
-                                        ),
-                                    })
-                                }
-                            />
-                        </Control>
+                        <EnumEditor
+                            type={customType}
+                            onChange={next => onChange({
+                                ...doc,
+                                types: doc.types.map(item => item.id === customType.id ? next : item),
+                            })}
+                        />
                     )}
                 </section>
             ) : (

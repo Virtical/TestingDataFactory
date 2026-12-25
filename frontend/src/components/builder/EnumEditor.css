@@ -1,0 +1,124 @@
+.enum-editor .enum-editor__open {
+    width: 100%;
+    color: var(--color-icon);
+}
+.enum-editor__history {
+    margin-top: 12px;
+    color: var(--color-text-muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+.enum-editor__history p,
+.enum-editor__history details > div {
+    margin: 6px 0;
+    color: var(--builder-text);
+}
+.enum-editor summary {
+    cursor: pointer;
+    padding: 5px 0;
+}
+.enum-editor a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    font-size: 12px;
+    color: var(--color-icon);
+    vertical-align: middle;
+}
+.enum-editor a span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.enum-editor .builder-dialog {
+    width: 490px;
+    font-size: 14px;
+}
+.enum-editor .builder-dialog__header h2,
+.enum-picker__prompt {
+    overflow-wrap: anywhere;
+}
+.enum-picker fieldset {
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+.enum-picker__toolbar,
+.enum-picker__check,
+.enum-picker__row,
+.enum-picker__switch button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.enum-picker__toolbar {
+    justify-content: space-between;
+    flex-wrap: wrap;
+}
+.enum-picker__switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+    background: var(--builder-readonly);
+    border: 1px solid var(--builder-border);
+    padding: 3px;
+    border-radius: 9px;
+    margin-bottom: 16px;
+}
+.enum-picker__switch button {
+    padding: 8px 4px;
+    border-radius: 6px;
+    justify-content: center;
+    font-size: 13px;
+}
+.enum-picker__switch button[aria-pressed='true'] {
+    color: var(--color-accent-pressed);
+    background: var(--builder-selected);
+    font-weight: 700;
+}
+.enum-picker__switch button:hover {
+    background: var(--color-surface-hover);
+}
+.enum-picker .builder-control:not(.builder-control--stacked) > span:first-child {
+    width: auto;
+    flex: 1;
+}
+.enum-picker .builder-control > input[type='number'] {
+    flex: 0 0 92px;
+    width: 92px;
+}
+.enum-picker__prompt {
+    margin: 12px 0;
+    max-height: 65px;
+    overflow: auto;
+}
+.enum-picker__check {
+    padding: 12px 3px;
+}
+.enum-picker__list {
+    max-height: clamp(110px, 30dvh, 320px);
+    overflow: auto;
+    border-block: 1px solid var(--builder-border);
+    margin-bottom: 10px;
+}
+.enum-picker__row {
+    padding: 4px 3px;
+}
+.enum-picker__row:focus-within {
+    background: var(--builder-readonly);
+}
+.enum-picker__row a {
+    max-width: 32%;
+    flex-shrink: 0;
+}
+.enum-picker fieldset > .builder-button {
+    margin-bottom: 12px;
+}
+.enum-picker__removed {
+    color: var(--builder-dialog-error);
+    overflow-wrap: anywhere;
+}
+.enum-picker .builder-hint {
+    margin-block: 8px;
+}

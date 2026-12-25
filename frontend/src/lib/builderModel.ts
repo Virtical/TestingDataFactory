@@ -75,11 +75,28 @@ export type BuilderTable = {
     seed?: number;
     fields: BuilderField[];
 };
+export type EnumRequest = { prompt: string; mode: 'web' | 'generate'; limit: number };
+export type EnumSource = { value: string; sourceUrl: string };
+export type EnumHistory = EnumRequest & { updatedAt: string; sources: EnumSource[] };
+
+export function enumValues(values: string[]) {
+    return values.map(value => value.trim()).filter(Boolean);
+}
+
+function validHistory(history: EnumHistory) {
+    return typeof history.prompt === 'string' && ['web', 'generate'].includes(history.mode) &&
+        Number.isInteger(history.limit) && Number.isFinite(Date.parse(history.updatedAt)) &&
+        Array.isArray(history.sources) && history.sources.every(source =>
+            typeof source?.value === 'string' && typeof source.sourceUrl === 'string' &&
+            /^https?:\/\//i.test(source.sourceUrl));
+}
+
 export type BuilderType = {
     id: string;
     name: string;
     base: string;
-    values: string;
+    values: string[];
+    suggestion?: EnumHistory;
     description: string;
 };
 export type BuilderRule = { id: string; tableId: string; expression: string; message: string };
@@ -175,9 +192,16 @@ export function updateField(
             table.id === tableId
                 ? {
                       ...table,
-                      fields: table.fields.map(field =>
-                          field.id === fieldId ? { ...field, ...patch } : field,
-                      ),
+                      fields: table.fields.map(field => {
+                          if (field.id !== fieldId) return field;
+                          const next = { ...field, ...patch };
+                          if (isIntegerPrimary(doc, next) && !isIntegerPrimary(doc, field)) {
+                              next.max = undefined;
+                              next.distribution = '';
+                              next.nullRate = 0;
+                          }
+                          return next;
+                      }),
                   }
                 : table,
         ),
@@ -247,6 +271,11 @@ export function baseType(doc: BuilderDocument, type: string) {
     return doc.types.find(item => item.name === type)?.base ?? type;
 }
 
+export function isIntegerPrimary(doc: BuilderDocument, field: BuilderField) {
+    return field.primary && !field.derived && !field.reference &&
+        baseType(doc, effectiveFieldType(field)) === 'int';
+}
+
 export function specificationObject(doc: BuilderDocument) {
     const output = doc.output === 'csv'
         ? { csv: doc.csvDelimiter === undefined ? {} : { delimiter: doc.csvDelimiter } }
@@ -263,10 +292,7 @@ export function specificationObject(doc: BuilderDocument) {
                 {
                     ...(type.base === 'enum'
                         ? {
-                              enum: type.values
-                                  .split(',')
-                                  .map(value => value.trim())
-                                  .filter(Boolean),
+                              enum: enumValues(type.values),
                           }
                         : { type: type.base === 'int' ? 'integer' : type.base }),
                 },
@@ -432,12 +458,14 @@ export function readDraft(raw: string | null): BuilderDocument | null {
             )
         )
             return null;
-        if (
-            !doc.types.every(
-                type => typeof type.name === 'string' && typeof type.values === 'string',
-            )
-        )
-            return null;
+        for (const type of doc.types) {
+            // Older projects stored a comma-separated string.
+            const values: unknown = type.values;
+            if (typeof values === 'string') type.values = enumValues(values.split(','));
+            if (typeof type.name !== 'string' || !Array.isArray(type.values) ||
+                !type.values.every(value => typeof value === 'string')) return null;
+            if (type.suggestion && !validHistory(type.suggestion)) delete type.suggestion;
+        }
         if (
             !doc.rules.every(
                 rule => typeof rule.expression === 'string' && typeof rule.tableId === 'string',

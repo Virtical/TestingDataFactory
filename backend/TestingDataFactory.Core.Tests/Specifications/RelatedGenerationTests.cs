@@ -208,6 +208,33 @@ public class RelatedGenerationTests
     }
 
     [Test]
+    public void SizesIntegerKeysForAllGeneratedChildren()
+    {
+        var parsed = parser.Parse("""
+            spec_version: '1.0'
+            tables:
+              parent:
+                fields:
+                  id: { type: integer, primary: true, min: 10001 }
+              child:
+                fields:
+                  id: { type: integer, primary: true }
+                  code: { type: integer, unique: true }
+                  parent_id: { ref: parent.id, per_parent: { min: 2, max: 5 } }
+            generation: { rows: { parent: 100 }, seed: 42 }
+            """);
+        Assert.That(parsed.IsSuccess, Is.True, string.Join("; ", parsed.Diagnostics));
+        var result = parser.Generate(parsed.Specification!);
+        Assert.That(result.IsSuccess, Is.True, string.Join("; ", result.Diagnostics));
+        var children = result.Rows!.Where(row => row.Table == "child").ToArray();
+        Assert.That(children, Has.Length.InRange(200, 500));
+        var expected = Enumerable.Range(1, children.Length).Select(i => (decimal)i).ToArray();
+        Assert.That(children.Select(r => r.Values["id"]), Is.EqualTo(expected));
+        Assert.That(children.Select(r => r.Values["code"]), Is.EquivalentTo(expected));
+        Assert.That(children.Select(r => (decimal)r.Values["parent_id"]!), Is.All.InRange(10001m, 10100m));
+    }
+
+    [Test]
     public void RejectsNullableParentAndTooManyChildrenForUniqueField()
     {
         var nullable = parser.Parse("spec_version: '1.0'\ntables: { a: { fields: { id: { type: integer, null_rate: 0.5 } } }, b: { fields: { a: { ref: a.id } } } }");

@@ -129,16 +129,17 @@ function readType(name: string, value: unknown, previous?: BuilderType): Builder
     if (
         values !== undefined &&
         (!Array.isArray(values) || !values.every(item =>
-            typeof item === 'string' && !item.includes(',') && (data.enum === undefined || item.trim() === item)))
+            typeof item === 'string' && !/[\r\n]/.test(item) && (data.enum === undefined || item.trim() === item)))
     ) {
-        throw new Error(`Тип ${name}: конструктор принимает список строк без запятых и пробелов по краям.`);
+        throw new Error(`Тип ${name}: нужны строки без переносов и пробелов по краям.`);
     }
     const base = text(data.type, 'string');
     return {
         id: previous?.id ?? newId(),
         name,
         base: values !== undefined ? 'enum' : base === 'integer' ? 'int' : base,
-        values: Array.isArray(values) ? values.join(', ') : '',
+        values: Array.isArray(values) ? values : [],
+        suggestion: values !== undefined ? previous?.suggestion : undefined,
         description: text(data.description, previous?.description),
     };
 }
