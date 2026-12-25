@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute, GuestRoute, RootRoute } from './components/ProtectedRoute';
 import { LandingPage } from './pages/LandingPage';
 import { HomePage } from './pages/HomePage';
+import { ProjectChatPage } from './pages/ProjectChatPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -31,6 +32,7 @@ function App() {
                         <Route element={<ProjectsLayout />}>
                             <Route path="/dashboard" element={<HomePage />} />
                             <Route path="/project/:id" element={<SavedProjectPage />} />
+                            <Route path="/project/:id/chat" element={<ProjectChatPage />} />
                         </Route>
                         <Route path="/builder" element={<BuilderPage />} />
                         <Route path="/builder/:id" element={<SavedProjectPage edit />} />

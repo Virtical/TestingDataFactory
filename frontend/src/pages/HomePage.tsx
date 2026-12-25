@@ -1,96 +1,79 @@
 import { useEffect, useRef, useState, type ChangeEvent, type SubmitEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Table, FileEarmarkCode, Server } from 'react-bootstrap-icons';
 import { useAuth } from '../context/AuthContext';
-import { getSpecificationJob, startSpecificationJob, type SpecificationJob } from '../api/specifications';
-import { type ApiError } from '../api/request';
+import { createChat } from '../api/projects';
+import type { ApiError } from '../api/request';
+import { emptyDocument } from '../lib/builderModel';
+import { readSpecification, specificationTitle, type SpecificationFile } from '../lib/specificationDocument';
+import { ProjectChatPage } from './ProjectChatPage';
 import './HomePage.css';
-
-const POLL_INTERVAL_MS = 2000;
-
-type TrackedJob = {
-    jobId: string;
-    job?: SpecificationJob;
-    error?: string;
-    unavailable?: boolean;
-};
-
-const pendingLabels = {
-    Queued: 'Задача в очереди',
-    Running: 'Генерируем спецификацию…',
-};
-
-function isPending(job: SpecificationJob) {
-    return job.status === 'Queued' || job.status === 'Running';
-}
 
 export function HomePage() {
     const { user } = useAuth();
     const navigate = useNavigate();
-    const [searchParams, setSearchParams] = useSearchParams();
-    const jobId = searchParams.get('job') || null;
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const [params] = useSearchParams();
+    const jobId = params.get('job');
     const [description, setDescription] = useState('');
-    const [trackedJob, setTrackedJob] = useState<TrackedJob | null>(null);
-    const submitRequest = useRef<AbortController | null>(null);
-    const fileInputRef = useRef<HTMLInputElement>(null);
-    const [isReadingFile, setIsReadingFile] = useState(false);
+    const [pending, setPending] = useState<'prompt' | 'upload' | null>(null);
+    const isBusy = pending !== null;
+    const uploading = pending === 'upload';
+    const [error, setError] = useState<string | null>(null);
     const [uploadError, setUploadError] = useState<string | null>(null);
-
-    const initial = user ? user.firstName[0] : '';
-    const currentJob = trackedJob?.jobId === jobId ? trackedJob : null;
-    const job = currentJob?.job;
-    const status = job?.status;
-    const isGenerating = Boolean(jobId) && !currentJob?.unavailable && (!job || isPending(job));
-    const isCreatingDraft = isSubmitting || isGenerating;
-    const isBusy = isCreatingDraft || isReadingFile;
-    const jobError = currentJob?.error ?? (status === 'Failed'
-        ? job?.errorMessage || 'Не удалось сгенерировать спецификацию'
-        : null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const submitRequest = useRef<AbortController | null>(null);
 
     useEffect(() => () => submitRequest.current?.abort(), []);
 
-    useEffect(() => {
-        if (!jobId) return;
+    if (jobId) return <ProjectChatPage key={jobId} legacyJobId={jobId} />;
+    if (pending === 'prompt') return <ProjectChatPage startingPrompt={description.trim()} />;
 
+    const startChat = async (upload?: File) => {
+        if (isBusy || submitRequest.current) return;
         const controller = new AbortController();
-        let timer: number | undefined;
-
-        const refresh = async () => {
-            try {
-                const updatedJob = await getSpecificationJob(jobId, controller.signal);
+        submitRequest.current = controller;
+        setPending(upload ? 'upload' : 'prompt');
+        setError(null);
+        setUploadError(null);
+        try {
+            let file: SpecificationFile | undefined;
+            if (upload) {
+                const content = (await upload.text()).replace(/^\uFEFF/, '');
                 if (controller.signal.aborted) return;
-
-                setTrackedJob({ jobId, job: updatedJob });
-                if (!isPending(updatedJob)) return;
-            } catch (err) {
-                if (controller.signal.aborted) return;
-
-                const { status, message } = err as ApiError;
-                const unavailable = status === 401 || status === 403 || status === 404;
-                setTrackedJob(previous => ({
-                    jobId,
-                    job: previous?.jobId === jobId ? previous.job : undefined,
-                    error: unavailable
-                        ? (status === 404 ? 'Черновик не найден' : message)
-                        : 'Не удалось обновить статус. Повторяем запрос…',
-                    unavailable,
-                }));
-                if (unavailable) return;
+                if (!content.trim()) {
+                    setUploadError('Файл пуст. Выберите файл с содержимым спецификации.');
+                    return;
+                }
+                file = { fileName: upload.name, content };
             }
+            const prompt = description.trim();
+            const title = file ? specificationTitle(file, readSpecification(file).data) : prompt.split('\n')[0];
+            const name = title.trim().slice(0, file ? 200 : 60) || 'Новая спецификация';
+            const created = await createChat({
+                name,
+                builderDocument: { ...emptyDocument(), name },
+                yamlSource: file?.content ?? null,
+                editorView: file ? 'yaml' : 'builder',
+            }, file ? { fileName: file.fileName } : { prompt }, controller.signal);
+            if (!controller.signal.aborted) navigate(`/project/${created.id}/chat`);
+        } catch (err) {
+            if (controller.signal.aborted) return;
+            const apiError = err as ApiError;
+            const message = Object.values(apiError.fields ?? {})[0] ?? apiError.message;
+            if (upload) setUploadError(message || 'Не удалось открыть файл.');
+            else setError(message);
+        } finally {
+            submitRequest.current = null;
+            if (!controller.signal.aborted) setPending(null);
+        }
+    };
 
-            timer = window.setTimeout(() => void refresh(), POLL_INTERVAL_MS);
-        };
+    const handleCreateDraft = (event: SubmitEvent) => {
+        event.preventDefault();
+        if (description.trim()) void startChat();
+    };
 
-        void refresh();
-        return () => {
-            controller.abort();
-            window.clearTimeout(timer);
-        };
-    }, [jobId]);
-
-    const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
         event.target.value = '';
         if (!file || isBusy) return;
@@ -105,50 +88,7 @@ export function HomePage() {
             return;
         }
 
-        setIsReadingFile(true);
-        try {
-            const content = (await file.text()).replace(/^\uFEFF/, '');
-            if (!content.trim()) {
-                setUploadError('Файл пуст. Выберите файл с содержимым спецификации.');
-                return;
-            }
-            navigate('/builder', { state: { fileName: file.name, content } });
-        } catch {
-            setUploadError('Не удалось прочитать файл. Попробуйте выбрать его ещё раз.');
-        } finally {
-            setIsReadingFile(false);
-        }
-    };
-
-    const handleCreateDraft = async (e: SubmitEvent) => {
-        e.preventDefault();
-        const prompt = description.trim();
-        if (!prompt || isBusy || submitRequest.current) return;
-
-        const controller = new AbortController();
-        submitRequest.current = controller;
-        setError(null);
-        setIsSubmitting(true);
-
-        try {
-            const createdJob = await startSpecificationJob(prompt, controller.signal);
-            if (controller.signal.aborted) return;
-
-            setTrackedJob({ jobId: createdJob.jobId, job: createdJob });
-            setSearchParams(params => {
-                const next = new URLSearchParams(params);
-                next.set('job', createdJob.jobId);
-                return next;
-            }, { replace: true });
-        } catch (err) {
-            if (controller.signal.aborted) return;
-
-            const apiError = err as ApiError;
-            setError(apiError.fields?.prompt ?? apiError.message);
-        } finally {
-            submitRequest.current = null;
-            if (!controller.signal.aborted) setIsSubmitting(false);
-        }
+        void startChat(file);
     };
 
     return (
@@ -156,7 +96,7 @@ export function HomePage() {
             <header className="topbar">
                 <span className="topbar__title">Новый проект</span>
                 <div className="topbar__right">
-                    <div className="topbar__avatar">{initial}</div>
+                    <div className="topbar__avatar">{user?.firstName[0]}</div>
                 </div>
             </header>
 
@@ -186,26 +126,10 @@ export function HomePage() {
 
                         <div className="create-spec__input-actions">
                             <button type="submit" className="btn btn--primary" disabled={isBusy || !description.trim()}>
-                                {isSubmitting ? 'Запускаем…' : 'Создать черновик'}
+                                Создать черновик
                             </button>
                         </div>
                     </form>
-
-                    <div role="status">
-                        {isGenerating && (
-                            <p className="create-spec__status">
-                                <span className="create-spec__spinner" aria-hidden="true" />
-                                {status === 'Queued' || status === 'Running' ? pendingLabels[status] : 'Проверяем статус…'}
-                            </p>
-                        )}
-                        {status === 'Succeeded' && (
-                            <span className="create-spec__announcement">Черновик спецификации готов</span>
-                        )}
-                    </div>
-                    {jobError && <p className="create-spec__error" role="alert">{jobError}</p>}
-                    {job?.status === 'Succeeded' && job.specificationYaml && (
-                        <SpecificationDraft key={job.jobId} jobId={job.jobId} yaml={job.specificationYaml} />
-                    )}
 
                     <div className="create-spec__divider">
                         <span>или</span>
@@ -221,7 +145,7 @@ export function HomePage() {
                     />
                     {uploadError && <p className="create-spec__error" role="alert">{uploadError}</p>}
 
-                    <div className="create-spec__cards" inert={isCreatingDraft}>
+                    <div className="create-spec__cards" inert={isBusy}>
                         <button
                             type="button"
                             className="spec-card spec-card--action"
@@ -242,15 +166,15 @@ export function HomePage() {
                             type="button"
                             className="spec-card spec-card--action"
                             onClick={() => fileInputRef.current?.click()}
-                            disabled={isReadingFile}
+                            disabled={uploading}
                             aria-label="Загрузить спецификацию"
-                            aria-busy={isReadingFile}
+                            aria-busy={uploading}
                         >
                             <span className="spec-card__icon">
                                 <FileEarmarkCode size={24} />
                             </span>
-                            <span className="spec-card__title">{isReadingFile ? 'Открываем файл…' : 'Загрузить спецификацию'}</span>
-                            <span className="spec-card__desc">Готовый файл спецификации - откроется в конструкторе для правки.</span>
+                            <span className="spec-card__title">{uploading ? 'Открываем файл…' : 'Загрузить спецификацию'}</span>
+                            <span className="spec-card__desc">Откройте файл в чате, чтобы уточнить схему или отредактировать её в конструкторе.</span>
                             <span className="spec-card__formats">.yaml, .json</span>
                         </button>
 
@@ -266,50 +190,5 @@ export function HomePage() {
                 </div>
             </main>
         </div>
-    );
-}
-
-function SpecificationDraft({ jobId, yaml }: { jobId: string; yaml: string }) {
-    const [copyFeedback, setCopyFeedback] = useState('');
-
-    const copyYaml = async () => {
-        try {
-            await navigator.clipboard.writeText(yaml);
-            setCopyFeedback('YAML скопирован');
-        } catch {
-            setCopyFeedback('Не удалось скопировать YAML');
-        }
-    };
-
-    const downloadYaml = () => {
-        const url = URL.createObjectURL(new Blob([yaml], { type: 'application/yaml' }));
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'specification.yaml';
-        link.click();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    };
-
-    return (
-        <section className="create-spec__result" aria-labelledby="specification-draft-title">
-            <div className="create-spec__result-header">
-                <h2 id="specification-draft-title">Черновик спецификации</h2>
-                <div className="create-spec__result-actions">
-                    <Link
-                        className="btn btn--outline"
-                        to={{ pathname: '/builder', search: new URLSearchParams({ job: jobId }).toString() }}
-                        state={{ fileName: 'specification.yaml', content: yaml }}
-                    >
-                        Открыть в редакторе
-                    </Link>
-                    <button type="button" className="btn btn--outline" onClick={() => void copyYaml()}>Скопировать</button>
-                    <button type="button" className="btn btn--outline" onClick={downloadYaml}>Скачать YAML</button>
-                </div>
-            </div>
-            <pre className="create-spec__yaml" tabIndex={0} aria-label="YAML спецификации"><code>{yaml}</code></pre>
-            <div role="status">
-                {copyFeedback && <p className="create-spec__copy-feedback">{copyFeedback}</p>}
-            </div>
-        </section>
     );
 }
