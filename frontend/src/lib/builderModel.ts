@@ -175,9 +175,16 @@ export function updateField(
             table.id === tableId
                 ? {
                       ...table,
-                      fields: table.fields.map(field =>
-                          field.id === fieldId ? { ...field, ...patch } : field,
-                      ),
+                      fields: table.fields.map(field => {
+                          if (field.id !== fieldId) return field;
+                          const next = { ...field, ...patch };
+                          if (isIntegerPrimary(doc, next) && !isIntegerPrimary(doc, field)) {
+                              next.max = undefined;
+                              next.distribution = '';
+                              next.nullRate = 0;
+                          }
+                          return next;
+                      }),
                   }
                 : table,
         ),
@@ -245,6 +252,11 @@ export function fieldTypeLabel(field: BuilderField) {
 }
 export function baseType(doc: BuilderDocument, type: string) {
     return doc.types.find(item => item.name === type)?.base ?? type;
+}
+
+export function isIntegerPrimary(doc: BuilderDocument, field: BuilderField) {
+    return field.primary && !field.derived && !field.reference &&
+        baseType(doc, effectiveFieldType(field)) === 'int';
 }
 
 export function specificationObject(doc: BuilderDocument) {

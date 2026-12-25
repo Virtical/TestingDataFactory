@@ -9,8 +9,29 @@ namespace TestingDataFactory.Core.Generation;
 
 internal static class TableGenerator
 {
+    private static bool IsSequence(FieldDefinition field) =>
+        field is { Type: FieldType.Integer, Primary: true, Distribution: null or UniformDistribution, ValueSource: FieldValueSource.ByType };
+
+    private static bool NeedsRowCount(FieldDefinition field) =>
+        field is { Type: FieldType.Integer, Unique: true, Max: null, ValueSource: FieldValueSource.ByType }
+        && !IsSequence(field);
+
+    private static FieldDefinition ResolveIntegerBounds(FieldDefinition field, long count)
+    {
+        if (!NeedsRowCount(field)) return field;
+        var min = field.Min ?? 1m;
+        var span = Math.Max(0, count - 1);
+        var max = min > decimal.MaxValue - span ? decimal.MaxValue : min + span;
+        return field with { Min = min, Max = max };
+    }
+
     internal static (decimal Min, decimal Max) NumericBounds(FieldDefinition field)
     {
+        if (IsSequence(field))
+        {
+            var end = field.Max ?? decimal.MaxValue;
+            return (field.Min ?? Math.Min(1m, end), end);
+        }
         var min = field.Min ?? (field.Max is { } max ? Math.Min(0m, max) : 0m);
         var upper = field.Max ?? Math.Max(100m, min);
         return (min, upper);
@@ -44,8 +65,9 @@ internal static class TableGenerator
             var count = options.Rows.GetValueOrDefault(name);
             if (table.Rules.Count != 0)
                 errors.Add(new("UNSUPPORTED_GENERATION_RULES", "Генерация с rules пока не поддерживается.", tablePath + ".rules"));
-            foreach (var (fieldName, field) in table.Fields)
+            foreach (var (fieldName, definition) in table.Fields)
             {
+                var field = ResolveIntegerBounds(definition, count);
                 var path = tablePath + ".fields['" + fieldName.Replace("'", "\\'") + "']";
                 var enumValues = field.Type == FieldType.Enum ? BuiltInEnumValues.Resolve(specification, field) : null;
                 if (field.ValueSource is FieldReference) continue;
@@ -111,14 +133,21 @@ internal static class TableGenerator
         foreach (var tableName in specification.TableOrder)
         {
             var table = specification.Tables[tableName];
-            var fields = table.Fields.Where(p => p.Value.ValueSource is FieldValueSource.ByType or FieldValueSource.Generator)
-                .ToDictionary(p => p.Key, p => new FieldGenerator(p.Value, random, p.Key, specification), StringComparer.Ordinal);
-            var derived = OrderDerived(table).Select(name => (Name: name, Generator: new DerivedValueGenerator(table.Fields[name], table.Fields))).ToArray();
             var reference = table.Fields.FirstOrDefault(p => p.Value.Reference is not null);
+            long rowCount = options.Rows.GetValueOrDefault(tableName);
             IEnumerable<(object? Parent, long Count)> groups = reference.Value is null
-                ? new[] { ((object?)null, (long)options.Rows[tableName]) }
+                ? new[] { ((object?)null, rowCount) }
                 : targets[(reference.Value.Reference!.Table, reference.Value.Reference.Field)].Select(parent =>
                     (parent, random.NextInt64(reference.Value.Reference.PerParent?.Min ?? 1, (long)(reference.Value.Reference.PerParent?.Max ?? 1) + 1)));
+            if (reference.Value is not null && table.Fields.Values.Any(NeedsRowCount))
+            {
+                // Число строк дочерней таблицы зависит от per_parent. Разыгрываем размеры групп один раз.
+                groups = groups.ToArray();
+                rowCount = groups.Sum(group => group.Count);
+            }
+            var fields = table.Fields.Where(p => p.Value.ValueSource is FieldValueSource.ByType or FieldValueSource.Generator)
+                .ToDictionary(p => p.Key, p => new FieldGenerator(ResolveIntegerBounds(p.Value, rowCount), random, p.Key, specification), StringComparer.Ordinal);
+            var derived = OrderDerived(table).Select(name => (Name: name, Generator: new DerivedValueGenerator(table.Fields[name], table.Fields))).ToArray();
             foreach (var (parent, count) in groups)
             for (long row = 0; row < count; row++)
             {
@@ -199,7 +228,7 @@ internal static class TableGenerator
                 var bounds = NumericBounds(field);
                 min = new BigInteger(bounds.Min);
                 range = new BigInteger(bounds.Max) - min + 1;
-                if (field.Unique)
+                if (field.Unique && !IsSequence(field))
                 {
                     start = NextBelow(random, range);
                     step = ChooseStep(random, range);
@@ -263,6 +292,7 @@ internal static class TableGenerator
                     return enumGenerator!.Next();
                 case FieldType.Integer:
                     if (field.Unique && next >= range) throw new InvalidOperationException($"Исчерпан диапазон уникальных значений поля '{name}'.");
+                    if (IsSequence(field)) return (decimal)(min + next++);
                     var offset = field.Unique ? (start + next++ * step) % range : NextBelow(random, range);
                     return (decimal)(min + offset);
                 case FieldType.Decimal:

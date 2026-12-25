@@ -53,6 +53,58 @@ public class SingleTableGenerationTests
     }
 
     [Test]
+    public async Task ExportsDefaultBuilderIntegerPrimaryKeyAsSequence()
+    {
+        var parsed = parser.Parse("""
+            spec_version: '1.0'
+            tables:
+              table_1:
+                fields:
+                  id: { type: integer, primary: true }
+            generation: { rows: { table_1: 500 }, seed: 2026, output: { csv: {} } }
+            """);
+        Assert.That(parsed.IsSuccess, Is.True, string.Join("; ", parsed.Diagnostics));
+        var result = parser.Generate(parsed.Specification!);
+        Assert.That(result.IsSuccess, Is.True, string.Join("; ", result.Diagnostics));
+        await using var output = new MemoryStream();
+        await result.WriteCsvAsync(output);
+        var lines = System.Text.Encoding.UTF8.GetString(output.ToArray()).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.That(lines, Is.EqualTo(Enumerable.Range(1, 500).Select(i => i.ToString()).Prepend("id")));
+    }
+
+    [Test]
+    public void GeneratesSequentialPrimaryAndShuffledUniqueIntegersForRequestedRowCount()
+    {
+        var parsed = Parse("id: { type: integer, primary: true }, code: { type: integer, unique: true }");
+        foreach (var count in new[] { 1, 500, 700 })
+        {
+            var result = parser.Generate(parsed, Options(count, 42));
+            Assert.That(result.IsSuccess, Is.True, string.Join("; ", result.Diagnostics));
+            var rows = result.Rows!.ToArray();
+            var expected = Enumerable.Range(1, count).Select(i => (decimal)i).ToArray();
+            Assert.That(rows.Select(r => r.Values["id"]), Is.EqualTo(expected));
+            var codes = rows.Select(r => (decimal)r.Values["code"]!).ToArray();
+            Assert.That(codes, Is.EquivalentTo(expected));
+            if (count > 1) Assert.That(codes, Is.Not.EqualTo(expected));
+            Assert.That(Values(result), Is.EqualTo(Values(parser.Generate(parsed, Options(count, 42)))));
+        }
+    }
+
+    [TestCase(0)]
+    [TestCase(-10)]
+    [TestCase(10001)]
+    public void StartsIntegerKeysAtExplicitMinimum(int start)
+    {
+        var parsed = Parse($"id: {{ type: integer, primary: true, min: {start} }}, code: {{ type: integer, unique: true, min: {start} }}");
+        var result = parser.Generate(parsed, Options(500, 9));
+        Assert.That(result.IsSuccess, Is.True, string.Join("; ", result.Diagnostics));
+        var rows = result.Rows!.ToArray();
+        var expected = Enumerable.Range(start, 500).Select(i => (decimal)i).ToArray();
+        Assert.That(rows.Select(r => r.Values["id"]), Is.EqualTo(expected));
+        Assert.That(rows.Select(r => r.Values["code"]), Is.EquivalentTo(expected));
+    }
+
+    [Test]
     public void UsesYamlSeedAndHonoursOverride()
     {
         var parsed = parser.Parse("spec_version: '1.0'\ntables: { t: { fields: { x: { type: integer } } } }\ngeneration: { seed: 123, rows: { t: 3 } }");
@@ -130,7 +182,9 @@ public class SingleTableGenerationTests
     [TestCase("x: { type: boolean, unique: true }", 3, "INSUFFICIENT_UNIQUE_VALUES")]
     [TestCase("x: { type: boolean, unique: true, true_rate: 1 }", 2, "INSUFFICIENT_UNIQUE_VALUES")]
     [TestCase("x: { type: integer, min: 4, max: 5, unique: true, null_rate: 0.5 }", 3, "UNSUPPORTED_NULLABLE_UNIQUE_CAPACITY")]
-    [TestCase("x: { type: integer, unique: true }", 102, "INSUFFICIENT_UNIQUE_VALUES")]
+    [TestCase("x: { type: integer, unique: true, min: 0, max: 100 }", 102, "INSUFFICIENT_UNIQUE_VALUES")]
+    [TestCase("x: { type: integer, primary: true, min: 1, max: 100 }", 500, "INSUFFICIENT_UNIQUE_VALUES")]
+    [TestCase("x: { type: integer, primary: true, min: 79228162514264337593543950335 }", 2, "INSUFFICIENT_UNIQUE_VALUES")]
     [TestCase("x: { type: regex, pattern: '[a-z]' }", 1, "UNSUPPORTED_GENERATION_FIELD")]
     [TestCase("x: { type: string, min_length: 0, max_length: 1, unique: true }", 18, "INSUFFICIENT_UNIQUE_VALUES")]
     [TestCase("x: { type: string, min_length: 4097 }", 1, "UNSUPPORTED_STRING_LENGTH")]
