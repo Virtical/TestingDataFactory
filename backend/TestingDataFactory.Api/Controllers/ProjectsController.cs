@@ -16,12 +16,34 @@ public sealed class ProjectsController(ProjectService projects) : ControllerBase
 {
     private const int MaxRequestBytes = 5 * 1024 * 1024;
 
+    /// <summary>Начинает чат с запроса ИИ или загруженной спецификации.</summary>
+    [HttpPost("chat")]
+    [RequestSizeLimit(4 * MaxRequestBytes)]
+    public async Task<ActionResult<ProjectSummary>> CreateChat(
+        [FromBody] CreateChatRequest request, CancellationToken cancellationToken)
+    {
+        var project = await projects.CreateAsync(User.GetRequiredUserId(), ToSnapshot(request),
+            cancellationToken, request.Prompt?.Trim(), request.FileName);
+        return CreatedAtAction(nameof(GetChat), new { id = project.Id },
+            new ProjectSummary(project.Id, project.Name, project.UpdatedAt, true));
+    }
+
     /// <summary>Возвращает историю чата с версиями спецификации и статусами задач.</summary>
     [HttpGet("{id:guid}/chat")]
     public async Task<ActionResult<ProjectChat>> GetChat(Guid id, CancellationToken cancellationToken)
     {
         var chat = await projects.GetChatAsync(User.GetRequiredUserId(), id, cancellationToken);
         return chat is null ? ProjectNotFound() : Ok(chat);
+    }
+
+    /// <summary>Отправляет уточнение для последней версии из чата.</summary>
+    [HttpPost("{id:guid}/chat")]
+    public async Task<IActionResult> SendPrompt(
+        Guid id, [FromBody] ChatPromptRequest request, CancellationToken cancellationToken)
+    {
+        var sent = await projects.SendPromptAsync(User.GetRequiredUserId(), id,
+            request.ExpectedRevision, request.Prompt.Trim(), cancellationToken);
+        return sent ? Accepted() : ProjectNotFound();
     }
 
     /// <summary>Создаёт проект с первым снимком конструктора.</summary>

@@ -25,6 +25,7 @@ internal sealed class SpecificationJobEventHandler(
 
     public async Task ApplyAsync(SpecificationGenerated message, CancellationToken cancellationToken)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var updated = await UnfinishedJob(message.JobId)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(job => job.Status, SpecificationJobStatus.Succeeded)
@@ -41,6 +42,18 @@ internal sealed class SpecificationJobEventHandler(
                 LogConflict(message.JobId, nameof(SpecificationGenerated));
         }
 
+        else
+        {
+            // Поздний ответ остаётся в истории, но не заменяет более свежие правки.
+            await db.Projects.Where(project => db.ProjectChatEntries.Any(entry =>
+                    entry.JobId == message.JobId && entry.ProjectId == project.Id && entry.Revision == project.Revision))
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(project => project.YamlSource, message.SpecificationYaml)
+                    .SetProperty(project => project.EditorView, "yaml")
+                    .SetProperty(project => project.UpdatedAt, DateTimeOffset.UtcNow)
+                    .SetProperty(project => project.Revision, project => project.Revision + 1), cancellationToken);
+        }
+        await transaction.CommitAsync(cancellationToken);
         LogApplied(message.JobId, nameof(SpecificationGenerated), updated);
     }
 
