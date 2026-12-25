@@ -481,16 +481,17 @@ function BuilderEditor({
     }, [conflict, snapshot, doc, project, dirty, saved, snapshotKey, draftKey, storageKey, chatSearch, navigate, addEvent]);
 
     const openServerVersion = (latest: SavedProject) => {
-        if (!readDraft(JSON.stringify(latest.builderDocument))) {
+        const builderDocument = readDraft(JSON.stringify(latest.builderDocument));
+        if (!builderDocument) {
             setConflictAction(null);
             setSaveError('Версия документа проекта на сервере не поддерживается редактором.');
             return;
         }
-        dispatch({ type: 'reset', doc: latest.builderDocument });
+        dispatch({ type: 'reset', doc: builderDocument });
         setYamlContent(latest.yamlSource);
         setYamlResetSource(latest.yamlSource);
         setView(latest.editorView);
-        setSaved({ revision: latest.revision, key: projectSnapshotKey(latest) });
+        setSaved({ revision: latest.revision, key: projectSnapshotKey({ ...latest, builderDocument }) });
         setSelection({ kind: 'generation' });
         setConflict(null);
         setSaveError('');
@@ -512,6 +513,10 @@ function BuilderEditor({
     useEffect(() => {
         const handler = (event: KeyboardEvent) => {
             if (!(event.ctrlKey || event.metaKey)) return;
+            if (event.target instanceof HTMLElement && event.target.closest('dialog')) {
+                if (event.key.toLowerCase() === 's') event.preventDefault();
+                return;
+            }
             if (event.key.toLowerCase() === 's') {
                 event.preventDefault();
                 void save();
@@ -633,7 +638,7 @@ function BuilderEditor({
             change(
                 {
                     ...doc,
-                    types: [...doc.types, { id, name, base: type, values: '', description: '' }],
+                    types: [...doc.types, { id, name, base: type, values: [], description: '' }],
                 },
                 `Добавлен тип ${name}`,
             );

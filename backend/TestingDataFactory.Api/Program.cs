@@ -75,6 +75,10 @@ builder.Services.AddAuthorization();
 // Защита от перебора паролей: не больше 10 попыток входа/регистрации в минуту с одного IP.
 builder.Services.AddRateLimiter(options =>
 {
+    options.AddPolicy(RateLimitPolicies.EnumSuggestions, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+
     options.AddPolicy(RateLimitPolicies.Auth, context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));

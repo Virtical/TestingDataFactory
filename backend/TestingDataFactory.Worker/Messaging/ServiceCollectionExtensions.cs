@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using TestingDataFactory.Worker.Configuration;
 using TestingDataFactory.Contracts;
 using TestingDataFactory.Worker.Data;
+using TestingDataFactory.Worker.Enums;
 using TestingDataFactory.Worker.Specifications;
 using TestingDataFactory.Worker.Specifications.Extraction;
 using TestingDataFactory.Worker.Specifications.Model;
@@ -67,6 +68,8 @@ public static class ServiceCollectionExtensions
         });
 
         services.AddScoped<ISpecificationGenerationService, SpecificationGenerationService>();
+        services.AddSingleton(_ => new TavilySearch(configuration["Tavily:ApiKey"]));
+        services.AddScoped<EnumSuggestionService>();
         if (string.IsNullOrWhiteSpace(configuredModelOptions.ApiKey))
         {
             services.TryAddScoped<ISpecificationModelClient, UnconfiguredSpecificationModelClient>();
@@ -93,6 +96,8 @@ public static class ServiceCollectionExtensions
 
         services.AddMassTransit(bus =>
         {
+            bus.AddConsumer<SuggestEnumConsumer>()
+                .Endpoint(endpoint => endpoint.Name = MessagingTopology.SuggestEnumQueue);
             bus.AddConsumer<GenerateSpecificationConsumer>()
                 .Endpoint(endpoint => endpoint.Name = MessagingTopology.GenerateSpecificationQueue);
             bus.AddEntityFrameworkOutbox<WorkerDbContext>(outbox =>
@@ -103,6 +108,11 @@ public static class ServiceCollectionExtensions
             });
             bus.AddConfigureEndpointsCallback((context, name, endpoint) =>
             {
+                if (name == MessagingTopology.SuggestEnumQueue)
+                {
+                    endpoint.ConcurrentMessageLimit = 4;
+                    return;
+                }
                 if (name == MessagingTopology.GenerateSpecificationQueue)
                     endpoint.UseMessageRetry(SpecificationGenerationRetry.Configure);
 

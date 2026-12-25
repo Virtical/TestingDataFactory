@@ -19,6 +19,7 @@ import {
     type Selection,
 } from '../../lib/builderModel';
 import { Checkbox, Control, NumberInput, Select, Tabs } from './BuilderControls';
+import { EnumEditor } from './EnumEditor';
 
 type Props = {
     doc: BuilderDocument;
@@ -732,26 +733,13 @@ export function BuilderInspector({
                         </Select>
                     </Control>
                     {customType.base === 'enum' && (
-                        <Control
-                            label="Значения через запятую"
-                            stacked
-                        >
-                            <textarea
-                                rows={4}
-                                value={customType.values}
-                                placeholder="new, processing, completed"
-                                onChange={event =>
-                                    onChange({
-                                        ...doc,
-                                        types: doc.types.map(item =>
-                                            item.id === customType.id
-                                                ? { ...item, values: event.target.value }
-                                                : item,
-                                        ),
-                                    })
-                                }
-                            />
-                        </Control>
+                        <EnumEditor
+                            type={customType}
+                            onChange={next => onChange({
+                                ...doc,
+                                types: doc.types.map(item => item.id === customType.id ? next : item),
+                            })}
+                        />
                     )}
                 </section>
             ) : (
