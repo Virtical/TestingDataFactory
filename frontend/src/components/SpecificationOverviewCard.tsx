@@ -1,12 +1,5 @@
 import { useId, type ReactNode } from 'react';
-
-const plurals = new Intl.PluralRules('ru-RU');
-
-function metric(count: number, labels: Record<'one' | 'few' | 'many', string>) {
-    const category = plurals.select(count);
-    const noun = category === 'one' || category === 'few' ? labels[category] : labels.many;
-    return count + ' ' + noun;
-}
+import { metric, specificationMetrics } from '../lib/specificationDocument';
 
 export function SpecificationOverviewCard({
     version, seed, locale, tables, children,
@@ -19,10 +12,8 @@ export function SpecificationOverviewCard({
 }) {
     const titleId = useId();
     const displayVersion = version === '1.0' ? '1' : version;
-    const fieldCount = tables.reduce((count, table) => count + table.fields.length, 0);
     const details = [
-        metric(tables.length, { one: 'таблица', few: 'таблицы', many: 'таблиц' }),
-        metric(fieldCount, { one: 'поле', few: 'поля', many: 'полей' }),
+        ...specificationMetrics(tables),
         ...(typeof seed === 'number' ? ['seed ' + seed] : []),
         ...(typeof locale === 'string' && locale ? ['локаль ' + locale] : []),
     ];

@@ -7,4 +7,5 @@ public sealed record UpdateProjectRequest(
     JsonElement BuilderDocument,
     string? YamlSource,
     string EditorView,
-    long ExpectedRevision) : SaveProjectRequest(Name, BuilderDocument, YamlSource, EditorView);
+    long ExpectedRevision,
+    string? ChatSpecification = null) : SaveProjectRequest(Name, BuilderDocument, YamlSource, EditorView);

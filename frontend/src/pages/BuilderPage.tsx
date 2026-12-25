@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { stringify } from 'yaml';
 import { validateSpecification, type SpecificationValidation } from '../api/specifications';
 import { type ApiError } from '../api/request';
@@ -88,8 +88,11 @@ type ValidationState = {
     error?: string;
 };
 
-function initialBuilderState(storageKey: string, file: SpecificationFile | null, project?: SavedProject, newProject = false) {
-    if (project) {
+type EditorFile = SpecificationFile & { builderDocument?: BuilderDocument | null; revision?: number };
+type SaveAction = 'save' | 'generation' | 'chat';
+
+function initialBuilderState(storageKey: string, file: EditorFile | null, project?: SavedProject, newProject = false) {
+    if (project && !file) {
         let draft: ProjectDraft | null = null;
         try {
             draft = readProjectDraft(sessionStorage, projectDraftStorageKey(storageKey, project.id));
@@ -124,10 +127,15 @@ function initialBuilderState(storageKey: string, file: SpecificationFile | null,
         };
     }
     if (file) {
+        const conflict = project && file.revision !== project.revision ? project : null;
+        const restored = file.builderDocument && readDraft(JSON.stringify(file.builderDocument));
+        if (restored) return {
+            doc: restored, yamlContent: null, view: 'builder' as const, error: null, conflict, revision: file.revision,
+        };
         const parsed = readSpecification(file);
         const base = {
             ...emptyDocument(),
-            name: specificationTitle(file, parsed.data),
+            name: project?.name ?? specificationTitle(file, parsed.data),
         };
         const content =
             parsed.format === 'JSON' && parsed.data ? stringify(parsed.data) : file.content;
@@ -140,7 +148,8 @@ function initialBuilderState(storageKey: string, file: SpecificationFile | null,
             yamlContent: imported.error ? content : null,
             view: imported.error ? 'yaml' as const : 'builder' as const,
             error: imported.error,
-            conflict: null,
+            conflict,
+            revision: file.revision,
         };
     }
 
@@ -165,59 +174,37 @@ function initialBuilderState(storageKey: string, file: SpecificationFile | null,
     }
 }
 
-export function BuilderPage() {
+export function BuilderPage({ project }: { project?: SavedProject }) {
     const { user } = useAuth();
+    const storageKey = `dataforge:builder:v1:${user?.email ?? 'local'}`;
+    return <BuilderEditor key={storageKey} storageKey={storageKey} project={project} />;
+}
+
+function BuilderEditor({ storageKey, project }: { storageKey: string; project?: SavedProject }) {
     const location = useLocation();
     const navigate = useNavigate();
-    const [file] = useState(() => (isSpecificationFile(location.state) ? location.state : null));
-    const [newProject] = useState(() => location.state?.newProject === true);
+    const [searchParams] = useSearchParams();
+    const chatJob = searchParams.get('job');
+    const fromChat = project && searchParams.has('chat');
+    const backLabel = fromChat || chatJob ? 'Вернуться к чату' : 'К проектам';
+    const chatSearch = chatJob ? `?${new URLSearchParams({ job: chatJob })}` : '';
+    const [importedFile] = useState<EditorFile | null>(() => isSpecificationFile(location.state) ? location.state : null);
+    const [initial] = useState(() => initialBuilderState(storageKey, importedFile, project, location.state?.newProject === true));
+    // Сравниваем с результатом импорта, поскольку конструктор добавляет в YAML значения по умолчанию.
+    const [chatStart] = useState<{ source: string; name: string } | null>(() => fromChat
+        ? location.state?.chatStart ?? {
+            source: initial.yamlContent ?? serializeSpecification(initial.doc),
+            name: initial.doc.name.trim() || 'Без названия',
+        }
+        : null);
 
     useEffect(() => {
         if (!isSpecificationFile(location.state) && location.state?.newProject !== true) return;
         navigate(
             { pathname: location.pathname, search: location.search, hash: location.hash },
-            { replace: true, state: null },
+            { replace: true, state: chatStart ? { chatStart } : null },
         );
-    }, [location, navigate]);
-
-    const storageKey = `dataforge:builder:v1:${user?.email ?? 'local'}`;
-    return (
-        <BuilderEditor
-            key={storageKey}
-            storageKey={storageKey}
-            file={file}
-            newProject={newProject}
-        />
-    );
-}
-
-export function SavedProjectEditor({ project }: { project: SavedProject }) {
-    const { user } = useAuth();
-    return (
-        <BuilderEditor
-            storageKey={`dataforge:builder:v1:${user?.email ?? 'local'}`}
-            file={null}
-            project={project}
-        />
-    );
-}
-
-function BuilderEditor({
-    storageKey,
-    file: importedFile,
-    project,
-    newProject,
-}: {
-    storageKey: string;
-    file: SpecificationFile | null;
-    project?: SavedProject;
-    newProject?: boolean;
-}) {
-    const navigate = useNavigate();
-    const [searchParams] = useSearchParams();
-    const chatJob = searchParams.get('job');
-    const chatSearch = chatJob ? `?${new URLSearchParams({ job: chatJob })}` : '';
-    const [initial] = useState(() => initialBuilderState(storageKey, importedFile, project, newProject));
+    }, [location, navigate, chatStart]);
     const [history, dispatch] = useReducer(historyReducer, {
         past: [],
         present: initial.doc,
@@ -251,7 +238,7 @@ function BuilderEditor({
         key: projectSnapshotKey(project),
     } : null);
     const [conflict, setConflict] = useState(initial.conflict);
-    const [conflictAction, setConflictAction] = useState<'save' | 'generation' | null>(null);
+    const [conflictAction, setConflictAction] = useState<SaveAction | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState('');
     const [draftError, setDraftError] = useState('');
@@ -270,6 +257,7 @@ function BuilderEditor({
     const dirty = saved?.key !== snapshotKey;
 
     const source = view === 'yaml' ? (yamlContent ?? serialized) : serialized;
+    const unchangedInChat = chatStart && chatStart.source === source && chatStart.name === snapshot.name;
     const serializationError = view === 'builder' && hasDuplicateNames(doc)
         ? 'Переименуйте повторяющиеся таблицы, типы или поля, чтобы их можно было записать в YAML.'
         : null;
@@ -397,21 +385,55 @@ function BuilderEditor({
     }, [snapshot, dirty, saved?.revision, project, draftKey, storageKey]);
     useEffect(() => () => saveRequest.current?.abort(), []);
 
-    const save = useCallback(async ({ overwrite, openGeneration = false }: {
+    const leaveEditor = useCallback((id: string, action: SaveAction) => {
+        if (project) {
+            try {
+                sessionStorage.removeItem(draftKey);
+            } catch {
+                // Хранилище браузера может быть недоступно.
+            }
+        }
+        if (action === 'generation') {
+            // Просмотр старой версии не должен заменять текущую спецификацию проекта.
+            const selected = unchangedInChat && project ? {
+                ...(importedFile ?? createSpecificationFile(snapshot.name, source)),
+                builderDocument: snapshot.yamlSource === null ? snapshot.builderDocument : null,
+                revision: saved?.revision ?? project.revision,
+            } : null;
+            navigate(`/project/${id}${fromChat ? '?chat' : ''}`, {
+                replace: true,
+                state: selected ?? (chatStart ? { chatStart } : null),
+            });
+        } else {
+            navigate(action === 'chat' ? `/project/${id}/chat` : `/project/${id}/edit${chatSearch}`, { replace: true });
+        }
+    }, [project, draftKey, fromChat, unchangedInChat, importedFile, chatStart, chatSearch, navigate, snapshot, source, saved]);
+
+    const save = useCallback(async ({ overwrite, action = 'save' }: {
         overwrite?: SavedProject;
-        openGeneration?: boolean;
+        action?: SaveAction;
     } = {}) => {
         if (saveRequest.current) return;
+        const openGeneration = action === 'generation';
+        const returnToChat = action === 'chat';
+        if (returnToChat && serializationError) {
+            setSaveError(serializationError);
+            return;
+        }
+        if (project && unchangedInChat && (returnToChat || openGeneration)) {
+            leaveEditor(project.id, action);
+            return;
+        }
         if (conflict && !overwrite) {
-            setConflictAction(openGeneration ? 'generation' : 'save');
+            setConflictAction(action);
             return;
         }
         if (snapshot.name.length > 200) {
             setSaveError('Название проекта должно содержать не более 200 символов.');
             return;
         }
-        if (project && !dirty && !overwrite) {
-            if (openGeneration) navigate(`/project/${project.id}`, { replace: true });
+        if (project && !dirty && !overwrite && !returnToChat) {
+            if (openGeneration) leaveEditor(project.id, action);
             return;
         }
 
@@ -423,7 +445,8 @@ function BuilderEditor({
         
         try {
             const serverProject = project && saved
-                ? await updateProject(project.id, snapshot, overwrite?.revision ?? saved.revision, controller.signal)
+                ? await updateProject(project.id, snapshot, overwrite?.revision ?? saved.revision, controller.signal,
+                    returnToChat ? source : undefined)
                 : await createProject(snapshot, controller.signal);
             if (controller.signal.aborted) return;
             if (!project) {
@@ -433,17 +456,8 @@ function BuilderEditor({
                     // A successful server save can continue if browser storage is blocked.
                 }
             }
-            if (openGeneration || !project) {
-                if (project) {
-                    try {
-                        sessionStorage.removeItem(draftKey);
-                    } catch {
-                        // The project has already been saved on the server.
-                    }
-                }
-                navigate(openGeneration
-                    ? `/project/${serverProject.id}`
-                    : `/project/${serverProject.id}/edit${chatSearch}`, { replace: true });
+            if (returnToChat || openGeneration || !project) {
+                leaveEditor(serverProject.id, action);
                 return;
             }
             setSaved({ revision: serverProject.revision, key: snapshotKey });
@@ -462,7 +476,7 @@ function BuilderEditor({
                     const latest = await getProject(project.id, controller.signal);
                     if (!controller.signal.aborted) {
                         setConflict(latest);
-                        setConflictAction(openGeneration ? 'generation' : 'save');
+                        setConflictAction(action);
                     }
                 } catch {
                     if (!controller.signal.aborted) {
@@ -471,14 +485,15 @@ function BuilderEditor({
                 }
             } else {
                 setSaveError(apiError.status === 413
-                    ? 'Размер проекта превышает 5 МБ.'
+                    ? 'Размер проекта превышает допустимый предел.'
                     : Object.values(apiError.fields ?? {})[0] ?? apiError.message ?? 'Не удалось сохранить проект.');
             }
         } finally {
             if (saveRequest.current === controller) saveRequest.current = null;
             if (!controller.signal.aborted) setIsSaving(false);
         }
-    }, [conflict, snapshot, doc, project, dirty, saved, snapshotKey, draftKey, storageKey, chatSearch, navigate, addEvent]);
+    }, [conflict, snapshot, doc, project, dirty, saved, snapshotKey, draftKey, storageKey, leaveEditor, addEvent,
+        serializationError, source, unchangedInChat]);
 
     const openServerVersion = (latest: SavedProject) => {
         if (!readDraft(JSON.stringify(latest.builderDocument))) {
@@ -499,11 +514,11 @@ function BuilderEditor({
 
     useEffect(() => {
         const handler = (event: BeforeUnloadEvent) => {
-            if ((dirty && (project || draftError)) || isSaving) event.preventDefault();
+            if ((dirty && !unchangedInChat && (project || draftError)) || isSaving) event.preventDefault();
         };
         window.addEventListener('beforeunload', handler);
         return () => window.removeEventListener('beforeunload', handler);
-    }, [dirty, isSaving, project, draftError]);
+    }, [dirty, unchangedInChat, isSaving, project, draftError]);
     useEffect(() => {
         if (!notice) return;
         const timeout = window.setTimeout(() => setNotice(''), 4500);
@@ -748,14 +763,16 @@ function BuilderEditor({
             />
             <header className="builder-header">
                 <div className="builder-header__identity">
-                    <Link
+                    <button
+                        type="button"
                         className="builder-icon-button"
-                        aria-label="Вернуться к чату"
-                        title="Вернуться к чату"
-                        to={{ pathname: '/dashboard', search: chatSearch }}
+                        disabled={isSaving}
+                        aria-label={backLabel}
+                        title={backLabel}
+                        onClick={() => fromChat ? void save({ action: 'chat' }) : navigate('/dashboard' + chatSearch)}
                     >
                         <ArrowLeft size={17} aria-hidden="true" />
-                    </Link>
+                    </button>
                     <div className="builder-header__title">
                         <h1>Конструктор спецификации</h1>
                         <button
@@ -838,7 +855,8 @@ function BuilderEditor({
                                     <Download size={16} />
                                     Скачать JSON
                                 </button>
-                                <p>{conflict ? 'Конфликт версий' : dirty ? 'Есть несохранённые изменения' : 'Проект сохранён'}</p>
+                                <p>{conflict ? 'Конфликт версий' : unchangedInChat ? 'Нет изменений'
+                                    : dirty ? 'Есть несохранённые изменения' : 'Проект сохранён'}</p>
                                 <p role="status">{validationStatus}</p>
                                 {view === 'yaml' && (
                                     <p>Для применения YAML откройте вкладку «Конструктор».</p>
@@ -851,7 +869,7 @@ function BuilderEditor({
                         className="builder-button builder-button--primary builder-header__generation"
                         disabled={isSaving || !canGenerate}
                         title={!canGenerate ? validationStatus : undefined}
-                        onClick={() => void save({ openGeneration: true })}
+                        onClick={() => void save({ action: 'generation' })}
                     >
                         Перейти к генерации
                         <ArrowRight size={15} aria-hidden="true" />
@@ -940,7 +958,7 @@ function BuilderEditor({
                             </button>
                             <button
                                 className="builder-button builder-button--primary"
-                                onClick={() => void save({ overwrite: conflict, openGeneration: conflictAction === 'generation' })}
+                                onClick={() => void save({ overwrite: conflict, action: conflictAction })}
                             >
                                 Сохранить мои правки
                             </button>

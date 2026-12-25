@@ -5,6 +5,22 @@ export type SpecificationFile = {
     content: string;
 };
 
+const plurals = new Intl.PluralRules('ru-RU');
+
+export function metric(count: number, labels: Record<'one' | 'few' | 'many', string>) {
+    const category = plurals.select(count);
+    const noun = category === 'one' || category === 'few' ? labels[category] : labels.many;
+    return count + ' ' + noun;
+}
+
+export function specificationMetrics(tables: { fields: readonly unknown[] }[]) {
+    const fieldCount = tables.reduce((count, table) => count + table.fields.length, 0);
+    return [
+        metric(tables.length, { one: 'таблица', few: 'таблицы', many: 'таблиц' }),
+        metric(fieldCount, { one: 'поле', few: 'поля', many: 'полей' }),
+    ];
+}
+
 export function createSpecificationFile(name: string, content: string): SpecificationFile {
     // eslint-disable-next-line no-control-regex -- ASCII control characters are invalid in Windows filenames.
     const fileName = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').trim() || 'specification';

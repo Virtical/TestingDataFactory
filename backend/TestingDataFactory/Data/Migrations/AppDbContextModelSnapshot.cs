@@ -288,6 +288,37 @@ namespace TestingDataFactory.Data.Migrations
                     b.ToTable("Projects", "testing-data-factory");
                 });
 
+            modelBuilder.Entity("TestingDataFactory.Projects.ProjectChatEntry", b =>
+                {
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint");
+
+                    b.Property<JsonElement?>("BuilderDocument")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("FileName")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("JobId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Prompt")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Specification")
+                        .HasColumnType("text");
+
+                    b.HasKey("ProjectId", "Revision");
+
+                    b.HasIndex("JobId")
+                        .IsUnique();
+
+                    b.ToTable("ProjectChatEntries", "testing-data-factory");
+                });
+
             modelBuilder.Entity("TestingDataFactory.Specifications.SpecificationJob", b =>
                 {
                     b.Property<Guid>("JobId")
@@ -396,6 +427,22 @@ namespace TestingDataFactory.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("TestingDataFactory.Projects.ProjectChatEntry", b =>
+                {
+                    b.HasOne("TestingDataFactory.Specifications.SpecificationJob", "Job")
+                        .WithOne()
+                        .HasForeignKey("TestingDataFactory.Projects.ProjectChatEntry", "JobId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TestingDataFactory.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Job");
                 });
 
             modelBuilder.Entity("TestingDataFactory.Specifications.SpecificationJob", b =>

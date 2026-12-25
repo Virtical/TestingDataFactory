@@ -11,6 +11,14 @@ public sealed class SpecificationJobService(AppDbContext db, ISendEndpointProvid
 
     public async Task<SpecificationJob> StartAsync(Guid userId, string prompt, CancellationToken cancellationToken)
     {
+        var job = await EnqueueAsync(userId, prompt, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        return job;
+    }
+
+    // Вызывающий код сохраняет задачу, команду Bus Outbox и сообщения чата вместе.
+    internal async Task<SpecificationJob> EnqueueAsync(Guid userId, string prompt, CancellationToken cancellationToken)
+    {
         var job = new SpecificationJob(Guid.NewGuid(), userId, DateTimeOffset.UtcNow);
         db.SpecificationJobs.Add(job);
 
@@ -21,8 +29,6 @@ public sealed class SpecificationJobService(AppDbContext db, ISendEndpointProvid
             context.CorrelationId = job.JobId;
         }, cancellationToken);
 
-        // Задача и команда из Bus Outbox сохраняются вместе.
-        await db.SaveChangesAsync(cancellationToken);
         return job;
     }
 
