@@ -1,8 +1,8 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="Frontend + Backend" type="CompoundRunConfigurationType">
     <toRun name="Backend" type="LaunchSettings" />
+    <toRun name="Backend Worker" type="DotNetProject" />
     <toRun name="Frontend" type="js.build_tools.npm" />
-    <toRun name="Worker" type="LaunchSettings" />
     <method v="2" />
   </configuration>
 </component>
