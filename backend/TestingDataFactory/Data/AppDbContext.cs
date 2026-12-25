@@ -13,6 +13,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<User> Users => Set<User>();
     public DbSet<SpecificationJob> SpecificationJobs => Set<SpecificationJob>();
     public DbSet<Project> Projects => Set<Project>();
+    public DbSet<ProjectChatEntry> ProjectChatEntries => Set<ProjectChatEntry>();
     public DbSet<DatasetArtifact> DatasetArtifacts => Set<DatasetArtifact>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -50,6 +51,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             project.HasOne<User>()
                 .WithMany()
                 .HasForeignKey(p => p.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ProjectChatEntry>(entry =>
+        {
+            entry.HasKey(e => new { e.ProjectId, e.Revision });
+            entry.Property(e => e.BuilderDocument).HasColumnType("jsonb");
+            entry.HasOne<Project>().WithMany().HasForeignKey(e => e.ProjectId);
+            entry.HasOne(e => e.Job).WithOne().HasForeignKey<ProjectChatEntry>(e => e.JobId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

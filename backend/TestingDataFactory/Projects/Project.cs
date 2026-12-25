@@ -32,6 +32,11 @@ public sealed class Project
         BuilderDocument = snapshot.BuilderDocument;
         YamlSource = snapshot.YamlSource;
         EditorView = snapshot.EditorView;
+        Touch(now);
+    }
+
+    internal void Touch(DateTimeOffset now)
+    {
         UpdatedAt = now;
         Revision++;
     }

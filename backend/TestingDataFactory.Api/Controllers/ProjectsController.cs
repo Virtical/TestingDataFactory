@@ -16,6 +16,14 @@ public sealed class ProjectsController(ProjectService projects) : ControllerBase
 {
     private const int MaxRequestBytes = 5 * 1024 * 1024;
 
+    /// <summary>Возвращает историю чата с версиями спецификации и статусами задач.</summary>
+    [HttpGet("{id:guid}/chat")]
+    public async Task<ActionResult<ProjectChat>> GetChat(Guid id, CancellationToken cancellationToken)
+    {
+        var chat = await projects.GetChatAsync(User.GetRequiredUserId(), id, cancellationToken);
+        return chat is null ? ProjectNotFound() : Ok(chat);
+    }
+
     /// <summary>Создаёт проект с первым снимком конструктора.</summary>
     [HttpPost]
     [Consumes("application/json")]
@@ -52,7 +60,7 @@ public sealed class ProjectsController(ProjectService projects) : ControllerBase
     /// <summary>Заменяет снимок проекта, если его ревизия совпадает с ожидаемой.</summary>
     [HttpPut("{id:guid}")]
     [Consumes("application/json")]
-    [RequestSizeLimit(MaxRequestBytes)]
+    [RequestSizeLimit(4 * MaxRequestBytes)]
     [ProducesResponseType<ProjectResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status401Unauthorized)]
@@ -63,7 +71,8 @@ public sealed class ProjectsController(ProjectService projects) : ControllerBase
         Guid id, [FromBody] UpdateProjectRequest request, CancellationToken cancellationToken)
     {
         var project = await projects.UpdateAsync(
-            User.GetRequiredUserId(), id, ToSnapshot(request), request.ExpectedRevision, cancellationToken);
+            User.GetRequiredUserId(), id, ToSnapshot(request), request.ExpectedRevision, cancellationToken,
+            request.ChatSpecification);
         return project is null ? ProjectNotFound() : Ok(ToResponse(project));
     }
 
