@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, Link, NavLink } from 'react-router-dom';
+import { useNavigate, Link, NavLink, useParams } from 'react-router-dom';
 import { Box, ArrowBarRight, PlusLg } from 'react-bootstrap-icons';
 import { listProjects, type ProjectSummary } from '../api/projects';
 import type { ApiError } from '../api/request';
@@ -30,6 +30,7 @@ function groupByUpdateDate(projects: ProjectSummary[]) {
 export function Sidebar() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
+    const { id } = useParams();
     const [query, setQuery] = useState('');
     const [attempt, setAttempt] = useState(0);
     const [result, setResult] = useState<
@@ -49,7 +50,7 @@ export function Sidebar() {
             if (!controller.signal.aborted) setResult({ attempt, error: error.message });
         });
         return () => controller.abort();
-    }, [attempt]);
+    }, [attempt, id]);
 
     const displayName = user ? `${user.firstName} ${user.lastName}` : 'Пользователь';
     const displayEmail = user ? user.email : '';
@@ -103,7 +104,7 @@ export function Sidebar() {
                             <ul className="sidebar__projects">
                                 {group.projects.map(project => (
                                     <li key={project.id}>
-                                        <NavLink className="sidebar__project" to={`/project/${project.id}`}>
+                                        <NavLink className="sidebar__project" to={`/project/${project.id}${project.hasChat ? '/chat' : ''}`}>
                                             <span className="sidebar__project-name">{project.name}</span>
                                             <span className="sidebar__project-meta">
                                                 Спецификация · <time dateTime={project.updatedAt}>

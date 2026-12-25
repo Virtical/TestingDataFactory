@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useProject } from '../hooks/useProject';
-import { SavedProjectEditor } from './BuilderPage';
+import { BuilderPage } from './BuilderPage';
 import { ProjectOverviewPage } from './ProjectOverviewPage';
 import './ProjectOverviewPage.css';
 
@@ -16,7 +16,7 @@ function SavedProjectLoader({ id, edit }: { id: string; edit: boolean }) {
     const [attempt, setAttempt] = useState(0);
     const current = useProject(id, attempt);
     if (current?.project) {
-        return edit ? <SavedProjectEditor project={current.project} /> : <ProjectOverviewPage project={current.project} />;
+        return edit ? <BuilderPage project={current.project} /> : <ProjectOverviewPage project={current.project} />;
     }
 
     const status = (
