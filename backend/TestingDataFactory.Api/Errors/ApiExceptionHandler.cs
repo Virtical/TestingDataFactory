@@ -2,6 +2,7 @@ using System.Text.Json;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using TestingDataFactory.Api.Controllers;
+using TestingDataFactory.Projects;
 using TestingDataFactory.Users;
 
 namespace TestingDataFactory.Api.Errors;
@@ -23,6 +24,13 @@ public class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExcepti
                 ErrorResponse.Create(ErrorCode.EmailTaken, "Пользователь с такой почтой уже есть")),
             InvalidCredentialsException => (StatusCodes.Status401Unauthorized,
                 ErrorResponse.Create(ErrorCode.InvalidCredentials, "Неверная почта или пароль")),
+            ProjectRevisionConflictException => (StatusCodes.Status409Conflict,
+                ErrorResponse.Create(ErrorCode.ProjectRevisionConflict, "Проект уже изменился. Откройте последнюю версию проекта")),
+            InvalidProjectSnapshotException invalidProject => (StatusCodes.Status400BadRequest,
+                ErrorResponse.Create(ErrorCode.ValidationError, invalidProject.Message)),
+            BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } =>
+                (StatusCodes.Status413PayloadTooLarge,
+                    ErrorResponse.Create(ErrorCode.ValidationError, "Размер запроса превышает допустимый предел")),
             ValidationException validation => (StatusCodes.Status400BadRequest, ToResponse(validation)),
             _ => (StatusCodes.Status500InternalServerError,
                 ErrorResponse.Create(ErrorCode.InternalError, "Что-то пошло не так, попробуйте позже")),

@@ -38,6 +38,7 @@
 
 .create-spec {
     width: 100%;
+    min-width: 0;
 }
 
 .create-spec__title {
@@ -55,7 +56,13 @@
     line-height: 1.5;
 }
 
-.create-spec__input-block {
+.create-spec__error {
+    color: var(--color-error);
+    margin-bottom: 16px;
+}
+
+.create-spec__input-block,
+.create-spec__result {
     background: var(--color-surface);
     border: 2px solid var(--color-border);
     border-radius: 16px;
@@ -90,12 +97,79 @@
     justify-content: flex-end;
 }
 
-.create-spec__draft-btn {
-    background-color: var(--color-accent);
+.create-spec__status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 24px;
 }
 
-.create-spec__draft-btn:hover {
-    background-color: var(--color-accent-hover);
+.create-spec__announcement {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.create-spec__spinner {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    border: 2px solid var(--color-border);
+    border-top-color: var(--color-accent);
+    border-radius: 50%;
+    animation: create-spec-spin 0.8s linear infinite;
+}
+
+@keyframes create-spec-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .create-spec__spinner {
+        animation: none;
+    }
+}
+
+.create-spec__result-header,
+.create-spec__result-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.create-spec__result-header {
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.create-spec__result-header h2 {
+    font-size: 20px;
+}
+
+.create-spec__yaml {
+    overflow: auto;
+    max-height: 24rem;
+    padding: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-bg);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.create-spec__yaml:focus-visible,
+.create-spec__result-actions button:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+}
+
+.create-spec__copy-feedback {
+    margin-top: 12px;
+    font-size: 14px;
 }
 
 .create-spec__divider {
@@ -136,6 +210,31 @@
     color: var(--color-icon);
 }
 
+.spec-card--action {
+    color: inherit;
+    text-align: left;
+    transition: border-color 0.2s, background-color 0.2s;
+}
+
+.spec-card--action:is(:hover, :focus-visible):not(:disabled) {
+    border-left-color: var(--color-icon);
+}
+
+.spec-card--action:active:not(:disabled) {
+    border-left-color: var(--color-icon);
+    background: var(--color-control-hover);
+}
+
+.spec-card--action:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+}
+
+.spec-card--action:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
 .spec-card__title {
     font-size: 18px;
     font-weight: 600;
@@ -150,17 +249,9 @@
 }
 
 .spec-card__btn {
-    background: transparent;
     color: var(--color-text-muted);
-    border: none;
     text-align: left;
-    cursor: pointer;
     font-size: 14px;
-    padding: 0;
-}
-
-.spec-card__btn:hover {
-    color: var(--color-text);
 }
 
 .spec-card__formats {
@@ -170,8 +261,58 @@
 }
 
 @media (max-width: 900px) {
-    .create-spec__cards,
-    .action-cards {
+    .create-spec__cards {
         grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .layout--projects {
+        flex-direction: column;
+    }
+
+    .layout--projects .sidebar {
+        width: 100%;
+        height: auto;
+        padding: 12px 16px;
+        gap: 12px;
+        border-right: 0;
+        border-bottom: 2px solid var(--color-border);
+    }
+
+    .layout--projects .sidebar__logo {
+        padding: 0;
+    }
+
+    .layout--projects .sidebar__nav {
+        flex-direction: row;
+    }
+
+    .layout--projects .sidebar__new-btn {
+        width: auto;
+    }
+
+    .layout--projects .sidebar__search {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .layout--projects .sidebar__scroll-area {
+        max-height: min(28dvh, 12rem);
+        margin: 0;
+    }
+
+    .layout--projects .sidebar__empty-text {
+        margin-top: 0;
+        text-align: left;
+    }
+
+    .layout--projects .layout__content {
+        padding: 24px 16px;
+    }
+
+    .create-spec__input-block,
+    .create-spec__result {
+        padding: 16px;
     }
 }

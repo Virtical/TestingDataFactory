@@ -2,14 +2,13 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using TestingDataFactory;
 using TestingDataFactory.Api;
 using TestingDataFactory.Api.Controllers;
+using TestingDataFactory.Api.Datasets;
 using TestingDataFactory.Api.Errors;
 using TestingDataFactory.Api.Validation;
-using TestingDataFactory.Data;
-using TestingDataFactory.Users;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -36,11 +35,23 @@ builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 // Правила поля выполняются до первой ошибки: на поле одно сообщение, и правила после NotEmpty не получают null.
 ValidatorOptions.Global.DefaultRuleLevelCascadeMode = CascadeMode.Stop;
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddTestingDataFactory(builder.Configuration);
 
-builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
-builder.Services.AddScoped<UserService>();
+builder.Services.AddOptions<DatasetStorageOptions>()
+    .BindConfiguration(DatasetStorageOptions.SectionName)
+    .Validate(options => !options.Enabled ||
+        (!string.IsNullOrWhiteSpace(options.Bucket) && !string.IsNullOrWhiteSpace(options.Region) &&
+         !string.IsNullOrWhiteSpace(options.AccessKeyId) && !string.IsNullOrWhiteSpace(options.SecretAccessKey)),
+        "DatasetStorage requires Bucket, Region, AccessKeyId and SecretAccessKey when enabled.")
+    .Validate(options => !options.Enabled ||
+        (Uri.TryCreate(options.Endpoint, UriKind.Absolute, out var endpoint) &&
+         (endpoint.Scheme == Uri.UriSchemeHttps || (endpoint.IsLoopback && endpoint.Scheme == Uri.UriSchemeHttp))),
+        "DatasetStorage Endpoint must use HTTPS, or HTTP on loopback for local tests.")
+    .ValidateOnStart();
+builder.Services.AddSingleton(services => new DatasetObjectStorage(
+    services.GetRequiredService<IOptions<DatasetStorageOptions>>(),
+    services.GetRequiredService<ILogger<DatasetObjectStorage>>()));
+builder.Services.AddScoped<DatasetArchive>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -85,9 +96,6 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "TestingDataFactory API"));
 
-    // В разработке база создаётся и обновляется до последней миграции при запуске.
-    using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
 }
 
 app.UseHttpsRedirection();

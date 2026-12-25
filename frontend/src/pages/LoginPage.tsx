@@ -15,6 +15,8 @@ export function LoginPage() {
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [cooldown, setCooldown] = useState(0);
+    const isFormLocked = isSubmitting || cooldown > 0;
+    const canSubmit = !isFormLocked && Boolean(email.trim() && password.trim());
 
     useEffect(() => {
         if (cooldown <= 0) {
@@ -31,7 +33,7 @@ export function LoginPage() {
 
     const handleSubmit = async (e: SubmitEvent) => {
         e.preventDefault();
-        if (isSubmitting || cooldown > 0) return;
+        if (!canSubmit) return;
         setError(null);
         setFieldErrors({});
         setIsSubmitting(true);
@@ -60,8 +62,6 @@ export function LoginPage() {
         }
     };
 
-    const isButtonDisabled = isSubmitting || cooldown > 0;
-    
     return (
         <div className="page">
             <Header
@@ -89,12 +89,13 @@ export function LoginPage() {
                             </label>
                             <input
                                 id="email"
+                                aria-invalid={Boolean(fieldErrors.email)}
                                 type="email"
                                 className="form-field__input"
                                 placeholder="example@gmail.com"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
-                                disabled={isButtonDisabled}
+                                disabled={isFormLocked}
                                 required
                             />
                             {fieldErrors.email && (
@@ -108,12 +109,13 @@ export function LoginPage() {
                             </label>
                             <input
                                 id="password"
+                                aria-invalid={Boolean(fieldErrors.password)}
                                 type="password"
                                 className="form-field__input"
                                 placeholder="Введите пароль"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
-                                disabled={isButtonDisabled}
+                                disabled={isFormLocked}
                                 required
                             />
                             {fieldErrors.password && (
@@ -123,7 +125,7 @@ export function LoginPage() {
 
                         {error && <p className="login-form__error">{error}</p>}
 
-                        <button type="submit" className="btn btn--primary login-form__submit" disabled={isButtonDisabled}>
+                        <button type="submit" className="btn btn--primary login-form__submit" disabled={!canSubmit}>
                             {cooldown > 0 ? `Повторить через ${cooldown} сек…` : isSubmitting ? 'Входим…' : 'Войти'}
                         </button>
                     </form>
